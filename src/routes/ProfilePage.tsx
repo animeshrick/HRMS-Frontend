@@ -101,9 +101,9 @@ export function ProfilePage() {
       </div>
       <dl className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface">
         {details.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-3 gap-3 px-4 py-2 text-sm">
+          <div key={label} className="grid grid-cols-1 gap-0.5 px-4 py-2 text-sm sm:grid-cols-3 sm:gap-3">
             <dt className="font-medium text-ink-2">{label}</dt>
-            <dd className="col-span-2 text-ink">{value}</dd>
+            <dd className="min-w-0 break-words text-ink sm:col-span-2">{value}</dd>
           </div>
         ))}
       </dl>

@@ -5,6 +5,7 @@ import { getMyCorrections } from "../api/attendance";
 import { getMyLeaves } from "../api/leave";
 import { getMyRequests, getRequestsInbox } from "../api/documents";
 import { useAuth } from "../app/AuthContext";
+import { showBrowserNotification } from "../lib/browserNotifications";
 import { describeError } from "../lib/errors";
 import {
   correctionSummary,
@@ -17,6 +18,8 @@ import {
   writeSeenIds,
 } from "../lib/decisions";
 import { formatDayLabel } from "../lib/time";
+import { useAnnounceNew } from "../lib/useAnnounceNew";
+import { BrowserNotificationControl } from "./BrowserNotificationControl";
 
 const REFRESH_MILLISECONDS = 60_000; // a decision is not urgent; once a minute is plenty
 
@@ -107,6 +110,61 @@ export function NotificationBell() {
   );
   const unseenCount = unseen.length + unseenCorrections.length + unseenDocumentRequests.length + unseenDocumentDecisions.length;
 
+  // Browser notifications: one pop-up for each item that shows up after the first load of the page.
+  // (HR's own "Auto" corrections are not news, the same as for the red dot.)
+  const announceableCorrections = useMemo(
+    () => decidedCorrections.filter((correction) => correction.decision_note !== "Auto"),
+    [decidedCorrections],
+  );
+  useAnnounceNew(
+    decided,
+    leavesQuery.isSuccess,
+    (leave) => `leave-${leave.id}`,
+    (leave) =>
+      showBrowserNotification({
+        title: `Your leave request was ${leave.status}`,
+        body: leave.description ? `${leave.description}\n${decisionSummary(leave)}` : decisionSummary(leave),
+        tag: `leave-${leave.id}`,
+        onClick: () => navigate("/leave"),
+      }),
+  );
+  useAnnounceNew(
+    announceableCorrections,
+    correctionsQuery.isSuccess,
+    (correction) => `correction-${correction.id}`,
+    (correction) =>
+      showBrowserNotification({
+        title: `Your attendance correction was ${correction.status}`,
+        body: `${formatDayLabel(correction.work_date)}: ${correctionSummary(correction)}`,
+        tag: `correction-${correction.id}`,
+        onClick: () => navigate("/attendance"),
+      }),
+  );
+  useAnnounceNew(
+    pendingDocumentRequests,
+    documentsInboxQuery.isSuccess,
+    (request) => `document-request-${request.id}`,
+    (request) =>
+      showBrowserNotification({
+        title: "Someone asked for a document",
+        body: `${request.requester?.full_name ?? "A colleague"} asked for access to ${request.document.original_filename}`,
+        tag: `document-request-${request.id}`,
+        onClick: () => navigate("/documents"),
+      }),
+  );
+  useAnnounceNew(
+    decidedDocumentRequests,
+    myDocumentRequestsQuery.isSuccess,
+    (request) => `document-decision-${request.id}`,
+    (request) =>
+      showBrowserNotification({
+        title: `Your document request was ${request.status}`,
+        body: `${request.document.original_filename}: ${documentDecisionSummary(request)}`,
+        tag: `document-decision-${request.id}`,
+        onClick: () => navigate("/documents"),
+      }),
+  );
+
   // Close when clicking anywhere else, or on Escape.
   useEffect(() => {
     if (!isOpen) {
@@ -180,6 +238,7 @@ export function NotificationBell() {
 
       {isOpen && (
         <div className="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-2 shadow-pop">
+          <BrowserNotificationControl />
           {(leavesQuery.isError || correctionsQuery.isError || documentsInboxQuery.isError || myDocumentRequestsQuery.isError) && (
             <p role="alert" className="px-2 py-2 text-sm text-bad">
               Could not load your notifications.{" "}

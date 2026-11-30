@@ -34,6 +34,12 @@ export const getWhatsappNumbers = (token: string) => apiRequest<WhatsAppReportNu
 export const addWhatsappNumber = (token: string, label: string, phoneNumber: string) =>
   apiRequest<WhatsAppReportNumber>("/superadmin/whatsapp-numbers", { method: "POST", body: { label, phone_number: phoneNumber }, token });
 
+export const updateWhatsappNumber = (token: string, numberId: number, label: string, phoneNumber: string) =>
+  apiRequest<WhatsAppReportNumber>(`/superadmin/whatsapp-numbers/${numberId}`, { method: "POST", body: { label, phone_number: phoneNumber }, token });
+
+export const setWhatsappNumberActive = (token: string, numberId: number, isActive: boolean) =>
+  apiRequest<WhatsAppReportNumber>(`/superadmin/whatsapp-numbers/${numberId}/active`, { method: "POST", body: { is_active: isActive }, token });
+
 export const removeWhatsappNumber = (token: string, numberId: number) =>
   apiRequest<{ message: string }>(`/superadmin/whatsapp-numbers/${numberId}`, { method: "DELETE", token });
 

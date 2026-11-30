@@ -231,7 +231,7 @@ export function ChatPanel() {
             onKeyDown={handleKeyDown}
             rows={2}
             placeholder="Type your question and press Enter"
-            className="field block flex-1 resize-none text-sm"
+            className="field block min-w-0 flex-1 resize-none text-base sm:text-sm"
           />
           <button
             type="submit"
@@ -363,7 +363,7 @@ function PendingActionBar({ token, action, onAnswer }: PendingActionBarProps) {
         No, cancel
       </button>
       {action.allows_document && (
-        <label className="flex items-center gap-2 text-ink-2">
+        <label className="flex flex-wrap items-center gap-2 text-ink-2">
           <span>Related document (optional)</span>
           <input
             type="file"

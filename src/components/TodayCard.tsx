@@ -1,4 +1,5 @@
 // The check-in card, shared by the Home page and the Attendance page.
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { checkIn, checkOut, getToday } from "../api/attendance";
 import { useAuth } from "../app/AuthContext";
@@ -22,6 +23,8 @@ function indianMinutesNow(): number {
   const hours = Number(parts.find((part) => part.type === "hour")?.value ?? 0) % 24;
   return hours * 60 + Number(parts.find((part) => part.type === "minute")?.value ?? 0);
 }
+
+const REASON_MAX_LENGTH = 300; // the same limit as the server
 
 const BAR_START_MINUTES = 8 * 60; // the bar starts at 8:00 AM, for people who come early
 const BAR_END_MINUTES = 23 * 60 + 30; // and ends at 11:30 PM, for overtime
@@ -63,7 +66,7 @@ function WorkdayRibbon({ officeStart, lateAfter, officeEnd }: { officeStart: str
         <span className="absolute -translate-x-1/2" style={{ left: `${endPercent}%` }}>
           {clockLabel(minutesOf(officeEnd))}
         </span>
-        <span className="absolute right-0">{clockLabel(BAR_END_MINUTES)}</span>
+        <span className="absolute right-0 hidden sm:block">{clockLabel(BAR_END_MINUTES)}</span>
       </div>
     </div>
   );
@@ -79,19 +82,39 @@ export function TodayCard() {
   const todayQuery = useQuery({ queryKey: ["attendance-today", employeeId], queryFn: () => getToday(token) });
   const today = todayQuery.data;
 
+  // The "Reason" box is there only while it matters: before checking in once the late time has passed, and before
+  // checking out while office hours have not ended. The clock moves on its own, so look again every few seconds.
+  const [reason, setReason] = useState("");
+  const [nowMinutes, setNowMinutes] = useState(indianMinutesNow);
+  useEffect(() => {
+    const timer = setInterval(() => setNowMinutes(indianMinutesNow()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  const reasonFor: "in" | "out" | null = !today
+    ? null
+    : today.can_check_in && nowMinutes >= minutesOf(today.late_after)
+      ? "in"
+      : today.can_check_out && nowMinutes < minutesOf(today.office_end)
+        ? "out"
+        : null;
+
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ["attendance-today", employeeId] });
     void queryClient.invalidateQueries({ queryKey: ["attendance-month", employeeId] });
     void queryClient.invalidateQueries({ queryKey: ["attendance-corrections", employeeId] });
   };
   const punchMutation = useMutation({
-    mutationFn: (action: "in" | "out") => (action === "in" ? checkIn(token) : checkOut(token)),
-    onSuccess: (result, action) => {
+    mutationFn: ({ action, reason: reasonText }: { action: "in" | "out"; reason: string }) =>
+      action === "in" ? checkIn(token, reasonText || undefined) : checkOut(token, reasonText || undefined),
+    onSuccess: (result, { action }) => {
       const time = formatClock(action === "in" ? result.checked_in_at : result.checked_out_at);
       toast.success(action === "in" ? `Checked in at ${time}` : `Checked out at ${time}`);
+      setReason("");
     },
     onSettled: refreshAll,
   });
+  // A reason typed for one action is never sent with the other, and never when the box is not showing.
+  const punch = (action: "in" | "out") => punchMutation.mutate({ action, reason: reasonFor === action ? reason.trim() : "" });
 
   return (
     <Card label="Today">
@@ -111,13 +134,30 @@ export function TodayCard() {
             {today.checked_out_at && ` | Out ${formatClock(today.checked_out_at)}`}
             {today.worked_minutes !== null && ` | Worked ${formatMinutes(today.worked_minutes)}`}
           </p>
+          {today.check_in_reason && <p className="break-words text-sm text-ink-2">Reason for the late check-in: {today.check_in_reason}</p>}
+          {today.check_out_reason && <p className="break-words text-sm text-ink-2">Reason for the early check-out: {today.check_out_reason}</p>}
           <WorkdayRibbon officeStart={today.office_start} lateAfter={today.late_after} officeEnd={today.office_end} />
-          <div className="flex gap-2 pt-2">
-            <button type="button" disabled={!today.can_check_in || punchMutation.isPending} onClick={() => punchMutation.mutate("in")} className={BUTTON_OK}>
-              {punchMutation.isPending && punchMutation.variables === "in" ? "Checking in..." : "Check in"}
+          {reasonFor && (
+            <div className="space-y-1 pt-2">
+              <label htmlFor="punch-reason" className="block text-sm font-medium text-ink">
+                {reasonFor === "in" ? "Reason for being late" : "Reason for leaving early"} <span className="font-normal text-ink-3">(optional)</span>
+              </label>
+              <textarea
+                id="punch-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={REASON_MAX_LENGTH}
+                rows={2}
+                className="field block w-full resize-none"
+              />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button type="button" disabled={!today.can_check_in || punchMutation.isPending} onClick={() => punch("in")} className={BUTTON_OK}>
+              {punchMutation.isPending && punchMutation.variables?.action === "in" ? "Checking in..." : "Check in"}
             </button>
-            <button type="button" disabled={!today.can_check_out || punchMutation.isPending} onClick={() => punchMutation.mutate("out")} className={BUTTON_PRIMARY}>
-              {punchMutation.isPending && punchMutation.variables === "out" ? "Checking out..." : "Check out"}
+            <button type="button" disabled={!today.can_check_out || punchMutation.isPending} onClick={() => punch("out")} className={BUTTON_PRIMARY}>
+              {punchMutation.isPending && punchMutation.variables?.action === "out" ? "Checking out..." : "Check out"}
             </button>
           </div>
           {today.network_check_enabled && <p className="text-xs text-ink-3">Check in and check out work only from the office network.</p>}

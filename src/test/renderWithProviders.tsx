@@ -42,7 +42,10 @@ export function mockRoutes(routes: Record<string, RouteReply | ((request: { body
     "GET /leave/mine": { body: [] },
     "GET /attendance/corrections/mine": { body: [] },
     "GET /system/downtime": { body: { down_pages: [] } },
+    "GET /holidays": { body: [] }, // the attendance calendars read the company holidays
     "GET /messages/conversations": { body: [] },
+    "GET /attendance/corrections/inbox": { body: [] }, // the super admin has this read in the background (browser notifications)
+    "GET /attendance/team": { body: { date: "2026-11-30", summary: {}, people: [] } }, // so does today's team list (reasons for being late)
     // The profile page and the super admin page each read one of these on their own.
     "GET /government-id": { body: { submitted: true, required: true, id_type: "aadhaar", masked_number: "Aadhaar ending 0124", submitted_at: "2026-11-23T10:00:00+00:00" } },
     "GET /superadmin/government-ids": { body: [] },

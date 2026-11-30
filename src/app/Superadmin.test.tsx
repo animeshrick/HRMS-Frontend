@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach } from "vitest";
 import { App } from "./App";
@@ -162,28 +162,256 @@ describe("home wishes", () => {
 });
 
 
+const DEBAYAN = { id: 1, label: "Debayan", phone_number: "+919876543210", created_at: "2026-11-01T00:00:00Z", is_active: true };
+const PRIYA = { id: 2, label: "Priya", phone_number: "+919999999999", created_at: "2026-11-16T00:00:00Z", is_active: true };
+
 describe("WhatsApp report numbers", () => {
-  it("lists the numbers, adds one, and removes one", async () => {
+  it("lists the numbers and adds one", async () => {
     storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
     const fetchMock = mockRoutes({
       ...ROUTES,
-      "GET /superadmin/whatsapp-numbers": { body: [{ id: 1, label: "Debayan", phone_number: "+919876543210", created_at: "2026-11-01T00:00:00Z" }] },
-      "POST /superadmin/whatsapp-numbers": { body: { id: 2, label: "Priya", phone_number: "+919999999999", created_at: "2026-11-16T00:00:00Z" } },
-      "DELETE /superadmin/whatsapp-numbers/1": { body: { message: "The number was removed." } },
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] },
+      "POST /superadmin/whatsapp-numbers": { body: PRIYA },
     });
     renderWithProviders(<App />, "/superadmin");
     expect(await screen.findByText("Debayan")).toBeInTheDocument();
     expect(screen.getByText("+919876543210")).toBeInTheDocument();
 
+    expect(screen.getByTestId("phone-country-code")).toHaveTextContent("+91");        // fixed in front of the box
     await userEvent.type(screen.getByLabelText("Label"), "Priya");
-    await userEvent.type(screen.getByLabelText("Phone number"), "+919999999999");
+    await userEvent.type(screen.getByLabelText("Phone number"), "99999 99999");
     await userEvent.click(screen.getByRole("button", { name: "Add number" }));
     expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers")[0]![1]).toMatchObject({
-      body: expect.stringContaining('"phone_number":"+919999999999"'),
+      body: JSON.stringify({ label: "Priya", phone_number: "+919999999999" }),
     });
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+  it("will not add until the phone number has its ten digits, and takes a full number of another country as typed", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({ ...ROUTES, "POST /superadmin/whatsapp-numbers": { body: PRIYA } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("No numbers added yet.");
+    await userEvent.type(screen.getByLabelText("Label"), "Priya");
+    const phone = screen.getByLabelText("Phone number");
+
+    await userEvent.type(phone, "98765432");
+    expect(screen.getByRole("button", { name: "Add number" })).toBeDisabled();
+    await userEvent.type(phone, "10");
+    expect(screen.getByRole("button", { name: "Add number" })).toBeEnabled();
+
+    await userEvent.clear(phone);
+    await userEvent.type(phone, "+1 415 555 0132");
+    await userEvent.click(screen.getByRole("button", { name: "Add number" }));
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers")[0]![1]).toMatchObject({
+      body: JSON.stringify({ label: "Priya", phone_number: "+14155550132" }),
+    });
+  });
+
+  it("shows no hints inside the text boxes", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    expect(screen.getByLabelText("Label")).not.toHaveAttribute("placeholder");
+    expect(screen.getByLabelText("Phone number")).not.toHaveAttribute("placeholder");
+    await userEvent.click(screen.getByRole("button", { name: "Edit Debayan" }));
+    for (const box of screen.getAllByLabelText(/^(Label|Phone number)$/)) {
+      expect(box).not.toHaveAttribute("placeholder");
+    }
+  });
+
+  it("deletes a number only after a confirmation", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN, PRIYA] },
+      "DELETE /superadmin/whatsapp-numbers/1": { body: { message: "The number was removed." } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete Debayan" }));
+    expect(screen.getByText(/Delete Debayan from the list\?/)).toBeInTheDocument();
+    expect(callsTo(fetchMock, "DELETE /superadmin/whatsapp-numbers/1")).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     expect(callsTo(fetchMock, "DELETE /superadmin/whatsapp-numbers/1")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Yes, delete" })).not.toBeInTheDocument());
+  });
+
+  it("keeps the number when the delete is cancelled", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete Debayan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Yes, delete" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Debayan" })).toBeInTheDocument();
+    expect(callsTo(fetchMock, "DELETE /superadmin/whatsapp-numbers/1")).toHaveLength(0);
+  });
+
+  it("shows the server's reason when a delete is refused", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] },
+      "DELETE /superadmin/whatsapp-numbers/1": { status: 404, body: { detail: "I could not find that number." } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    await userEvent.click(screen.getByRole("button", { name: "Delete Debayan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(await screen.findByText("I could not find that number.")).toBeInTheDocument();
+  });
+
+  it("disables a number and enables it again", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN, { ...PRIYA, is_active: false }] },
+      "POST /superadmin/whatsapp-numbers/1/active": { body: { ...DEBAYAN, is_active: false } },
+      "POST /superadmin/whatsapp-numbers/2/active": { body: PRIYA },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    expect(screen.getAllByText("Disabled")).toHaveLength(1);          // only Priya is off
+    expect(within(screen.getByText("Priya").closest("li")!).getByText("Disabled")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Disable Debayan" }));
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers/1/active")[0]![1]).toMatchObject({ body: JSON.stringify({ is_active: false }) });
+
+    await userEvent.click(screen.getByRole("button", { name: "Enable Priya" }));
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers/2/active")[0]![1]).toMatchObject({ body: JSON.stringify({ is_active: true }) });
+  });
+
+  it("treats a number with no switch from the server as enabled", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const { is_active: _ignored, ...withoutSwitch } = DEBAYAN;
+    mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [withoutSwitch] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    expect(screen.getByRole("button", { name: "Disable Debayan" })).toBeInTheDocument();
+    expect(screen.queryByText("Disabled")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send report now" })).toBeEnabled();
+  });
+
+  it("shows the server's reason when switching is refused", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] },
+      "POST /superadmin/whatsapp-numbers/1/active": { status: 404, body: { detail: "I could not find that number." } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    await userEvent.click(screen.getByRole("button", { name: "Disable Debayan" }));
+    expect(await screen.findByText("I could not find that number.")).toBeInTheDocument();
+  });
+
+  it("edits the label and the number", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN, PRIYA] },
+      "POST /superadmin/whatsapp-numbers/1": { body: { ...DEBAYAN, label: "Debayan Sen", phone_number: "+919111111111" } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Debayan" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
+    const label = within(form).getByLabelText("Label");
+    const phone = within(form).getByLabelText("Phone number");
+    expect(label).toHaveValue("Debayan");                       // the form starts with what is saved
+    expect(within(form).getByTestId("phone-country-code")).toHaveTextContent("+91");
+    expect(phone).toHaveValue("9876543210");                    // only the ten digits: the +91 is the fixed part in front
+
+    await userEvent.clear(label);
+    await userEvent.type(label, "Debayan Sen");
+    await userEvent.clear(phone);
+    await userEvent.type(phone, "91111 11111");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers/1")[0]![1]).toMatchObject({
+      body: JSON.stringify({ label: "Debayan Sen", phone_number: "+919111111111" }),
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument());   // the form closes
+  });
+
+  it("shows a saved number of another country in full, with no +91 in front", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [{ ...DEBAYAN, phone_number: "+14155550132" }] },
+      "POST /superadmin/whatsapp-numbers/1": { body: { ...DEBAYAN, label: "Debayan US", phone_number: "+14155550132" } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Debayan" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
+    expect(within(form).queryByTestId("phone-country-code")).not.toBeInTheDocument();
+    expect(within(form).getByLabelText("Phone number")).toHaveValue("+14155550132");
+
+    await userEvent.type(within(form).getByLabelText("Label"), " US");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers/1")[0]![1]).toMatchObject({
+      body: JSON.stringify({ label: "Debayan US", phone_number: "+14155550132" }),
+    });
+  });
+
+  it("cancels an edit without saving", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const fetchMock = mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Debayan" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
+    await userEvent.type(within(form).getByLabelText("Label"), " changed");
+    await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByText("Debayan")).toBeInTheDocument();
+    expect(callsTo(fetchMock, "POST /superadmin/whatsapp-numbers/1")).toHaveLength(0);
+  });
+
+  it("will not save an edit with an empty label or number", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Debayan" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
+    await userEvent.clear(within(form).getByLabelText("Label"));
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(within(form).getByLabelText("Label"), "Debayan");
+    expect(within(form).getByRole("button", { name: "Save" })).toBeEnabled();
+    await userEvent.clear(within(form).getByLabelText("Phone number"));
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("keeps the edit open and shows the server's reason when saving is refused", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN, PRIYA] },
+      "POST /superadmin/whatsapp-numbers/2": { status: 409, body: { detail: "That number is already on the list." } },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Priya");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Priya" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
+    await userEvent.clear(within(form).getByLabelText("Phone number"));
+    await userEvent.type(within(form).getByLabelText("Phone number"), "+919876543210");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("That number is already on the list.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();       // still open, so the super admin can fix it
   });
 
   it("stops adding once there are already 10 numbers", async () => {
@@ -193,6 +421,7 @@ describe("WhatsApp report numbers", () => {
       label: `Number ${index + 1}`,
       phone_number: `+91900000000${index}`,
       created_at: "2026-11-01T00:00:00Z",
+      is_active: index % 2 === 0,                                // disabled numbers still count toward the 10
     }));
     mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: tenNumbers } });
     renderWithProviders(<App />, "/superadmin");
@@ -218,7 +447,7 @@ describe("WhatsApp report numbers", () => {
     storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
     mockRoutes({
       ...ROUTES,
-      "GET /superadmin/whatsapp-numbers": { body: [{ id: 1, label: "Debayan", phone_number: "+919876543210", created_at: "2026-11-01T00:00:00Z" }] },
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] },
       "POST /superadmin/whatsapp-report/send-now": {
         body: [{ label: "Debayan", phone_number: "+919876543210", ok: false, error: "AiSensy is not set up yet." }],
       },
@@ -227,5 +456,27 @@ describe("WhatsApp report numbers", () => {
     await screen.findByText("Debayan");
     await userEvent.click(screen.getByRole("button", { name: "Send report now" }));
     expect(await screen.findByText(/AiSensy is not set up yet\./)).toBeInTheDocument();
+  });
+
+  it("cannot send the report while every number is disabled", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({ ...ROUTES, "GET /superadmin/whatsapp-numbers": { body: [{ ...DEBAYAN, is_active: false }, { ...PRIYA, is_active: false }] } });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    expect(screen.getByRole("button", { name: "Send report now" })).toBeDisabled();
+    expect(screen.getByText("Every number is disabled, so no report will be sent.")).toBeInTheDocument();
+  });
+
+  it("says so when the server sent the report to nobody", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    mockRoutes({
+      ...ROUTES,
+      "GET /superadmin/whatsapp-numbers": { body: [DEBAYAN] },
+      "POST /superadmin/whatsapp-report/send-now": { body: [] },
+    });
+    renderWithProviders(<App />, "/superadmin");
+    await screen.findByText("Debayan");
+    await userEvent.click(screen.getByRole("button", { name: "Send report now" }));
+    expect(await screen.findByText("No report was sent because no number is enabled.")).toBeInTheDocument();
   });
 });

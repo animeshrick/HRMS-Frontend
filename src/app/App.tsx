@@ -8,6 +8,7 @@ import { EmergencyBroadcast } from "../components/EmergencyBroadcast";
 import { PageDowntimeGuard } from "../components/PageDowntimeGuard";
 import { DocumentsPage } from "../routes/DocumentsPage";
 import { PayslipsPage } from "../routes/PayslipsPage";
+import { HolidayListPage } from "../routes/HolidayListPage";
 import { HomePage } from "../routes/HomePage";
 import { SuperadminPage } from "../routes/SuperadminPage";
 import { ApprovalsPage } from "../routes/ApprovalsPage";
@@ -63,6 +64,7 @@ function AppRoutes() {
             </Route>
           </Route>
           <Route path="/me" element={<PageDowntimeGuard pageKey="me"><ProfilePage /></PageDowntimeGuard>} />
+          <Route path="/holiday-list" element={<HolidayListPage />} />
           {/* Deliberately never gated by downtime - a forced password change must never be locked out, same as the backend. */}
           <Route path="/change-password" element={<ChangePasswordPage />} />
           {/* Not gated either, for the same reason: submitting the government ID is mandatory before anything else. */}

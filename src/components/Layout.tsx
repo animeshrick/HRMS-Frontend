@@ -7,12 +7,16 @@ import { APP_VERSION } from "../lib/config";
 import { initialsOf } from "../lib/initials";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import { AiChatWidget } from "./AiChatWidget";
+import { ApprovalNotifier } from "./ApprovalNotifier";
+import { AttendanceReasonNotifier } from "./AttendanceReasonNotifier";
+import { MessageNotifier } from "./MessageNotifier";
 import {
   ApprovalIcon,
   ChatIcon,
   ClockIcon,
   CloseIcon,
   FolderIcon,
+  HolidayIcon,
   HomeIcon,
   IdCardIcon,
   KeyIcon,
@@ -29,6 +33,7 @@ import {
 } from "./icons";
 import { Logo } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
+import { FloatingAlertsProvider } from "./FloatingAlerts";
 import { ToastProvider } from "./Toast";
 
 interface NavItem {
@@ -64,6 +69,7 @@ function buildNavigation(session: Session): { title: string; items: NavItem[] }[
   if (!isSuperadmin && session.attendanceAccess !== "none") {
     work.push({ to: "/attendance", label: "Attendance", icon: <ClockIcon />, end: true });
   }
+  work.push({ to: "/holiday-list", label: "Holiday list", icon: <HolidayIcon /> }); // everyone sees the company holidays, the super admin included
   const manage: NavItem[] = [{ to: "/approvals", label: "Approvals", icon: <ApprovalIcon /> }];
   if (canManageAttendance) {
     manage.push({ to: "/attendance/team", label: "Team attendance", icon: <TeamIcon /> });
@@ -199,53 +205,58 @@ export function Layout() {
 
   return (
     <ToastProvider>
-      <div className="flex h-full overflow-hidden bg-canvas">
-        <aside className="hidden shrink-0 lg:block">
-          <Sidebar session={session} onSignOut={() => signOut()} />
-        </aside>
+      <FloatingAlertsProvider>
+        <div className="flex h-full overflow-hidden bg-canvas">
+          <aside className="hidden shrink-0 lg:block">
+            <Sidebar session={session} onSignOut={() => signOut()} />
+          </aside>
 
-        {isDrawerOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={() => setIsDrawerOpen(false)} />
-            <div className="drawer-in absolute inset-y-0 left-0">
-              <Sidebar session={session} onNavigate={() => setIsDrawerOpen(false)} onSignOut={() => signOut()} />
+          {isDrawerOpen && (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={() => setIsDrawerOpen(false)} />
+              <div className="drawer-in absolute inset-y-0 left-0">
+                <Sidebar session={session} onNavigate={() => setIsDrawerOpen(false)} onSignOut={() => signOut()} />
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6">
-            <button
-              type="button"
-              onClick={() => setIsDrawerOpen((wasOpen) => !wasOpen)}
-              aria-label={isDrawerOpen ? "Close menu" : "Open menu"}
-              className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden"
-            >
-              {isDrawerOpen ? <CloseIcon /> : <MenuIcon />}
-            </button>
-            <p aria-hidden="true" className="min-w-0 flex-1 truncate text-sm font-medium text-ink-2">
-              <span className="text-ink-3">Semicolon Marketing</span>
-              {currentPage && <span className="text-ink-3"> / </span>}
-              {currentPage && <span className="text-ink">{currentPage.label}</span>}
-            </p>
-            <div className="flex items-center gap-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6">
               <button
                 type="button"
-                onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="rounded-lg p-2 text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+                onClick={() => setIsDrawerOpen((wasOpen) => !wasOpen)}
+                aria-label={isDrawerOpen ? "Close menu" : "Open menu"}
+                className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden"
               >
-                {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+                {isDrawerOpen ? <CloseIcon /> : <MenuIcon />}
               </button>
-              {session.role !== "superadmin" && <NotificationBell />}
-            </div>
-          </header>
-          <main className="min-h-0 flex-1 overflow-y-auto">
-            <Outlet />
-          </main>
+              <p aria-hidden="true" className="min-w-0 flex-1 truncate text-sm font-medium text-ink-2">
+                <span className="text-ink-3">Semicolon Marketing</span>
+                {currentPage && <span className="text-ink-3"> / </span>}
+                {currentPage && <span className="text-ink">{currentPage.label}</span>}
+              </p>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                  className="rounded-lg p-2 text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+                >
+                  {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+                </button>
+                {session.role !== "superadmin" && <NotificationBell />}
+              </div>
+            </header>
+            <main className="min-h-0 flex-1 overflow-y-auto">
+              <Outlet />
+            </main>
+          </div>
         </div>
-      </div>
-      <AiChatWidget />
+        <AiChatWidget />
+        <MessageNotifier />
+        <ApprovalNotifier />
+        <AttendanceReasonNotifier />
+      </FloatingAlertsProvider>
     </ToastProvider>
   );
 }

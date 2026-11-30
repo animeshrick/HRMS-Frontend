@@ -183,6 +183,8 @@ export interface AttendanceToday {
   status: string;
   is_late: boolean;
   is_early_leave: boolean;
+  check_in_reason: string | null; // why the person was late, when they said
+  check_out_reason: string | null; // why the person left before the end of office hours, when they said
   worked_minutes: number | null;
   can_check_in: boolean;
   can_check_out: boolean;
@@ -201,6 +203,8 @@ export interface AttendanceDay {
   worked_minutes: number | null;
   is_late: boolean;
   is_early_leave: boolean;
+  check_in_reason: string | null;
+  check_out_reason: string | null;
   note: string | null;
 }
 
@@ -315,6 +319,8 @@ export interface WhatsAppReportNumber {
   label: string;
   phone_number: string;
   created_at: string;
+  /** Switched on = gets the report. A server that has not run sql/23 yet leaves this out, which means on. */
+  is_active?: boolean;
 }
 
 /** The outcome of sending the report to one number (POST /superadmin/whatsapp-report/send-now). */
@@ -519,4 +525,10 @@ export interface SuperadminGovernmentIdRow {
   id_type: GovernmentIdType | null;
   masked_number: string | null;
   submitted_at: string | null;
+}
+
+// One row of the backend's holidays table: a date and what it is called.
+export interface Holiday {
+  holiday_date: string; // "2026-12-25"
+  name: string;
 }

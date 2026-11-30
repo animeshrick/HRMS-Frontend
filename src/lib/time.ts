@@ -82,3 +82,8 @@ export function formatDayLabel(dateText: string): string {
   const moment = new Date(`${dateText}T00:00:00Z`);
   return Number.isNaN(moment.getTime()) ? dateText : dayLabelFormat.format(moment);
 }
+
+/** Whole days from one "YYYY-MM-DD" date to another: 0 for the same day, negative when the second date is earlier. */
+export function daysBetween(fromDate: string, toDate: string): number {
+  return Math.round((Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86_400_000);
+}

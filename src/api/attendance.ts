@@ -9,9 +9,13 @@ import type {
 
 export const getToday = (token: string) => apiRequest<AttendanceToday>("/attendance/today", { token });
 
-export const checkIn = (token: string) => apiRequest<AttendanceToday>("/attendance/check-in", { method: "POST", token });
+// The reason is optional, and the server keeps it only when the person is late (check-in) or leaves before the end of office hours.
+// Without one, nothing is sent in the body, exactly as before.
+export const checkIn = (token: string, reason?: string) =>
+  apiRequest<AttendanceToday>("/attendance/check-in", { method: "POST", token, ...(reason ? { body: { reason } } : {}) });
 
-export const checkOut = (token: string) => apiRequest<AttendanceToday>("/attendance/check-out", { method: "POST", token });
+export const checkOut = (token: string, reason?: string) =>
+  apiRequest<AttendanceToday>("/attendance/check-out", { method: "POST", token, ...(reason ? { body: { reason } } : {}) });
 
 export const getMyMonth = (token: string, month: string) => apiRequest<AttendanceMonth>(`/attendance/mine?month=${month}`, { token });
 

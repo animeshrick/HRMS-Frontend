@@ -39,9 +39,9 @@ export function TimeField({ label, value, onChange }: TimeFieldProps) {
     onChange(joinValue(next.hour, next.minute, next.period));
   }
 
-  const selectClassName = "field px-2 py-1.5";
+  const selectClassName = "field min-w-0 flex-1 px-2 py-1.5";
   return (
-    <fieldset className="flex flex-col gap-1">
+    <fieldset className="flex min-w-0 flex-col gap-1">
       <legend className="mb-1">{label}</legend>
       <div className="flex gap-1">
         <select aria-label={`${label} hour`} value={shown.hour} onChange={(event) => change("hour", event.target.value)} className={selectClassName}>

@@ -7,6 +7,7 @@ import { getApprovals, getBalances } from "../api/leave";
 import { useAuth } from "../app/AuthContext";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { AI_CHAT_OPEN_EVENT } from "../components/AiChatWidget";
+import { EnableNotificationsPrompt } from "../components/EnableNotificationsPrompt";
 import { TodayCard } from "../components/TodayCard";
 import { Card, CardTitle, PageHeader } from "../components/ui";
 import { describeError } from "../lib/errors";
@@ -108,6 +109,8 @@ export function HomePage() {
         )}
         {isApprover && approvalsQuery.data && <Stat label="Waiting for you" value={approvalsQuery.data.length} to="/approvals" hint="leave requests" />}
       </div>
+
+      <EnableNotificationsPrompt />
 
       {hasAttendance && <TodayCard />}
 

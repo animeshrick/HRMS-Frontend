@@ -81,7 +81,7 @@ export function AttendancePage() {
       <TodayCard />
 
       <section className="card" aria-label="Month">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="section-title">Month</h2>
           <input
             type="month"
@@ -100,7 +100,7 @@ export function AttendancePage() {
       <section className="card" aria-label="Missed check-in or check-out">
         <h2 className="section-title mb-1">Missed a check-in or check-out?</h2>
         <p className="mb-3 text-sm text-ink-2">You can ask for a correction for the last 7 working days (weekends are not counted). Times are Indian time (AM or PM).</p>
-        <form onSubmit={submitCorrection} className="grid grid-cols-2 gap-3 text-sm">
+        <form onSubmit={submitCorrection} className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             Date
             <input
@@ -113,10 +113,10 @@ export function AttendancePage() {
               className="field"
             />
           </label>
-          <span />
+          <span className="hidden sm:block" />
           <TimeField key={`in-${formVersion}`} label="Check-in time (optional)" value={correctionIn} onChange={setCorrectionIn} />
           <TimeField key={`out-${formVersion}`} label="Check-out time (optional)" value={correctionOut} onChange={setCorrectionOut} />
-          <label className="col-span-2 flex flex-col gap-1">
+          <label className="flex flex-col gap-1 sm:col-span-2">
             Reason
             <input
               type="text"
@@ -128,7 +128,7 @@ export function AttendancePage() {
               className="field"
             />
           </label>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={correctionMutation.isPending || isWeekOff || (!correctionIn && !correctionOut)}
@@ -155,9 +155,9 @@ export function AttendancePage() {
         <ul className="space-y-2 text-sm">
           {correctionsQuery.data?.map((correction) => (
             <li key={correction.id} className="border-t border-line pt-2">
-              <p className="flex items-center justify-between">
+              <p className="flex items-center justify-between gap-2">
                 <span className="font-medium">{formatDayLabel(correction.work_date)}</span>
-                <span className={`rounded px-2 text-xs capitalize ${CORRECTION_BADGE[correction.status] ?? "bg-surface-2 text-ink-2"}`}>{correction.status}</span>
+                <span className={`shrink-0 rounded px-2 text-xs capitalize ${CORRECTION_BADGE[correction.status] ?? "bg-surface-2 text-ink-2"}`}>{correction.status}</span>
               </p>
               <p className="text-ink-2">
                 {correction.requested_check_in && `Check-in ${formatClock(correction.requested_check_in)}`}

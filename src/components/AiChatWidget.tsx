@@ -34,7 +34,7 @@ export function AiChatWidget() {
   return (
     <>
       {isOpen && (
-        <div className="fixed bottom-24 right-4 z-50 flex h-[32rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl sm:right-6">
+        <div className="fixed bottom-24 right-4 z-50 flex h-[32rem] max-h-[calc(100dvh-7rem)] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl sm:right-6">
           <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold text-ink">HR Assistant</p>
             <button

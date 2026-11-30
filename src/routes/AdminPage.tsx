@@ -270,10 +270,10 @@ function OfficeNetworkCard({ token }: { token: string }) {
           {settings.office_networks.length > 0 ? (
             <ul className="space-y-1.5">
               {settings.office_networks.map((network) => (
-                <li key={network.id} className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-sm">
+                <li key={network.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-sm">
                   <span>
                     <span className="font-medium text-ink">{network.label}</span>{" "}
-                    <code className="text-ink-2">{network.cidr}</code>
+                    <code className="break-all text-ink-2">{network.cidr}</code>
                   </span>
                   <button
                     type="button"
@@ -330,8 +330,8 @@ function CredentialsCard({ credentials, onDismiss }: { credentials: CredentialsR
         Login ready for {credentials.full_name} ({credentials.emp_id}), role {credentials.role}.
       </p>
       <p className="mt-2 text-ink-2">Temporary password (shown only once, share it privately):</p>
-      <code className="mt-1 block select-all rounded bg-surface px-2 py-1 font-mono text-base">{credentials.temporary_password}</code>
-      <div className="mt-3 flex gap-2">
+      <code className="mt-1 block select-all break-all rounded bg-surface px-2 py-1 font-mono text-base">{credentials.temporary_password}</code>
+      <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={copyPassword} className="btn btn-sm btn-quiet">
           {wasCopied ? "Copied" : "Copy"}
         </button>

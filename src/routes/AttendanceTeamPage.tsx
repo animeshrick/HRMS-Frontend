@@ -61,9 +61,9 @@ export function AttendanceTeamPage() {
         <ul className="divide-y divide-line text-sm">
           {inboxQuery.data?.map((correction) => (
             <li key={correction.id} className="py-2">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <div className="min-w-0">
-                <p className="truncate font-medium">
+                <p className="font-medium sm:truncate">
                   {correction.full_name} ({correction.emp_id}) | {formatDayLabel(correction.work_date)}
                 </p>
                 <p className="text-ink-2">
@@ -72,7 +72,7 @@ export function AttendanceTeamPage() {
                   {correction.requested_check_in && correction.requested_check_out ? "," : ""}
                   {correction.requested_check_out ? ` Out ${formatClock(correction.requested_check_out)}` : ""}
                 </p>
-                <p className="truncate text-ink-3" title={correction.reason}>
+                <p className="text-ink-3 sm:truncate" title={correction.reason}>
                   Reason: {correction.reason}
                 </p>
               </div>
@@ -99,7 +99,7 @@ export function AttendanceTeamPage() {
               </div>
               </div>
               {rejectingId === correction.id && (
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     aria-label="Reason for rejecting"
@@ -107,7 +107,7 @@ export function AttendanceTeamPage() {
                     value={rejectNote}
                     maxLength={300}
                     onChange={(event) => setRejectNote(event.target.value)}
-                    className="field min-w-0 flex-1"
+                    className="field w-full min-w-0 sm:w-auto sm:flex-1"
                   />
                   <button
                     type="button"
@@ -128,7 +128,7 @@ export function AttendanceTeamPage() {
       </section>
 
       <section className="card" aria-label="Day">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="section-title">Day</h2>
           <input
             type="date"
@@ -145,11 +145,13 @@ export function AttendanceTeamPage() {
             Present {summary.present}, half day {summary.half_day}, absent {summary.absent}, on leave {summary.on_leave}, late {summary.late_days}.
           </p>
         )}
-        <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Team attendance table">
+        <table className="w-full min-w-[40rem] text-left text-sm">
           <thead className="text-ink-3">
             <tr>
               <th className="py-1 pr-3">Name</th>
               <th className="pr-3">Status</th>
+              <th className="pr-3">Reason</th>
               <th className="pr-3">In</th>
               <th className="pr-3">Out</th>
               <th>Worked</th>
@@ -169,13 +171,18 @@ export function AttendanceTeamPage() {
                   <DayMarks day={person} />
                   {person.note && <span className="ml-1 text-xs text-ink-3">({person.note})</span>}
                 </td>
-                <td className="pr-3">{formatClock(person.check_in_at)}</td>
-                <td className="pr-3">{formatClock(person.check_out_at)}</td>
-                <td>{formatMinutes(person.worked_minutes)}</td>
+                <td className="max-w-xs break-words pr-3 text-ink-2">
+                  {person.check_in_reason && <p>Late: {person.check_in_reason}</p>}
+                  {person.check_out_reason && <p>Early out: {person.check_out_reason}</p>}
+                </td>
+                <td className="whitespace-nowrap pr-3">{formatClock(person.check_in_at)}</td>
+                <td className="whitespace-nowrap pr-3">{formatClock(person.check_out_at)}</td>
+                <td className="whitespace-nowrap">{formatMinutes(person.worked_minutes)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       {openPerson && (

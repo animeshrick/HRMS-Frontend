@@ -3,6 +3,7 @@
 // is ever shown. The list and the open thread poll in the background for a "live enough" feel.
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router";
 import {
   getConversations,
   getMessageAttachmentDownloadUrl,
@@ -17,6 +18,7 @@ import { CloseIcon, UserIcon } from "../components/icons";
 import { Loading } from "../components/Loading";
 import { Card, PageHeader } from "../components/ui";
 import { describeError } from "../lib/errors";
+import { setOpenConversation } from "../lib/openConversation";
 import { formatFullTime, formatShortTime } from "../lib/time";
 import { MAXIMUM_MESSAGE_BODY_LENGTH, validateMessageAttachment, validateMessageBody } from "../lib/validation";
 
@@ -73,6 +75,23 @@ export function MessagesPage() {
     setPickerFilter("");
   }
 
+  // Clicking a floating message card (see MessageNotifier) comes here with the person to open.
+  const location = useLocation();
+  const requestedEmpId = (location.state as { openEmpId?: string | null } | null)?.openEmpId ?? null;
+  useEffect(() => {
+    if (requestedEmpId) {
+      setSelectedEmpId(requestedEmpId);
+      setIsPickerOpen(false);
+      setPickerFilter("");
+    }
+  }, [requestedEmpId, location.key]);
+
+  // Tells the message alerts which conversation is open, so a message arriving in it does not also float in.
+  useEffect(() => {
+    setOpenConversation(selectedEmpId);
+    return () => setOpenConversation(null);
+  }, [selectedEmpId]);
+
   const filteredPeople = (peopleQuery.data ?? []).filter((person) => {
     const text = `${person.full_name} ${person.emp_id ?? ""} ${person.dept ?? ""}`.toLowerCase();
     return text.includes(pickerFilter.trim().toLowerCase());
@@ -125,7 +144,7 @@ export function MessagesPage() {
 
       {isPickerOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-          <Card className="flex max-h-[70vh] w-full max-w-sm flex-col !p-0">
+          <Card className="flex max-h-[70dvh] w-full max-w-sm flex-col !p-0">
             <div className="flex items-center justify-between gap-2 border-b border-line p-3">
               <h2 className="section-title">New message</h2>
               <button type="button" aria-label="Close" onClick={() => setIsPickerOpen(false)} className="rounded-lg p-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">
@@ -294,14 +313,14 @@ function Thread({ token, otherEmpId, otherName, onBack }: { token: string; other
         {validationMessage && <p role="alert" className="mb-1 text-sm text-bad">{validationMessage}</p>}
         {sendError && <p role="alert" className="mb-1 text-sm text-bad">{sendError}</p>}
         {draftFile && (
-          <p className="mb-1 flex items-center gap-2 text-xs text-ink-2">
+          <p className="mb-1 flex flex-wrap items-center gap-2 text-xs text-ink-2">
             Attached: {draftFile.name}
             <button type="button" onClick={() => setDraftFile(null)} className="text-bad underline">
               Remove
             </button>
           </p>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <textarea
             aria-label="Your message"
             value={draftBody}
@@ -309,9 +328,9 @@ function Thread({ token, otherEmpId, otherName, onBack }: { token: string; other
             onKeyDown={handleKeyDown}
             rows={2}
             placeholder="Type your message and press Enter"
-            className="field block flex-1 resize-none text-sm"
+            className="field block w-full min-w-0 resize-none text-base sm:w-auto sm:flex-1 sm:text-sm"
           />
-          <label className="btn btn-sm btn-quiet cursor-pointer">
+          <label className="btn btn-sm btn-quiet ml-auto shrink-0 cursor-pointer sm:ml-0">
             Attach
             <input
               type="file"
@@ -320,7 +339,7 @@ function Thread({ token, otherEmpId, otherName, onBack }: { token: string; other
               className="hidden"
             />
           </label>
-          <button type="submit" disabled={isSending} className="btn btn-primary">
+          <button type="submit" disabled={isSending} className="btn btn-primary shrink-0">
             Send
           </button>
         </div>
@@ -363,7 +382,7 @@ function MessageBubble({ message, token }: { message: DirectMessage; token: stri
               type="button"
               disabled={isOpeningAttachment}
               onClick={() => void openAttachment()}
-              className={`mt-1 flex items-center gap-1 underline disabled:opacity-60 ${message.mine ? "text-brand-ink" : "text-brand-text"}`}
+              className={`mt-1 flex max-w-full items-center gap-1 break-all text-left underline disabled:opacity-60 ${message.mine ? "text-brand-ink" : "text-brand-text"}`}
             >
               {message.attachment_filename}
             </button>

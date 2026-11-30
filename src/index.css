@@ -122,9 +122,14 @@ body {
   outline-offset: 2px;
 }
 
+/* A fieldset refuses to shrink below the width of what is inside it by default, which pushed pages off the edge of a phone screen. */
+@layer base {
+  fieldset { min-width: 0; }
+}
+
 /* The design system: every page is built from these few pieces, so radius, spacing, shadow and motion are decided once. */
 @layer components {
-  .page { @apply mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8; animation: page-in 220ms ease-out; }
+  .page { @apply mx-auto w-full max-w-4xl space-y-6 break-words px-4 py-6 sm:px-6 sm:py-8; animation: page-in 220ms ease-out; }
   .page-wide { @apply max-w-6xl; }
   .page-narrow { @apply max-w-2xl; }
   .card { @apply rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6; }
@@ -136,7 +141,8 @@ body {
   .btn-quiet { @apply border border-line bg-surface text-ink-2 hover:border-ink-3 hover:text-ink; }
   .btn-ok { @apply bg-ok text-white hover:brightness-110 dark:text-black; }
   .btn-bad { @apply bg-bad text-white hover:brightness-110 dark:text-black; }
-  .field { @apply rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink transition duration-150 placeholder:text-ink-3 hover:border-ink-3 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/15; }
+  /* 16px on a phone: below that, iPhone Safari zooms the whole page in when a field is tapped and the page then looks cut off. min-w-0 and max-w-full let a date or month box shrink to its container instead of pushing past it. */
+  .field { @apply min-w-0 max-w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink transition duration-150 placeholder:text-ink-3 hover:border-ink-3 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/15 sm:text-sm; }
   .notice { @apply rounded-xl border px-3 py-2 text-sm; }
   /* The browser's native "Choose File" button ignores page colours by default, so on its own it looks like a
      disconnected grey widget and is easy to miss, especially in dark mode. This makes it look like our own buttons. */
