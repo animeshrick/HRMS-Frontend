@@ -61,6 +61,19 @@ export function companyToday(now: Date = new Date()): string {
   return isoDateFormat.format(now);
 }
 
+/** "2026-11-12" -> "2026-11-01". */
+export function firstOfMonth(dayText: string): string {
+  return `${dayText.slice(0, 7)}-01`;
+}
+
+/** The whole month before the one a day is in: "2026-11-12" -> { start: "2026-10-01", end: "2026-10-31" }. */
+export function previousMonth(dayText: string): { start: string; end: string } {
+  const lastDayOfPreviousMonth = new Date(`${firstOfMonth(dayText)}T00:00:00Z`);
+  lastDayOfPreviousMonth.setUTCDate(0); // day 0 is the last day of the month before
+  const end = lastDayOfPreviousMonth.toISOString().slice(0, 10);
+  return { start: firstOfMonth(end), end };
+}
+
 /** "2026-11-12" minus some working days (Monday to Friday), as "2026-11-03". Works on the date text only. */
 export function minusWorkingDays(dayText: string, workingDays: number): string {
   const moment = new Date(`${dayText}T00:00:00Z`);

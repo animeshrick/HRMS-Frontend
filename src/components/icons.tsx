@@ -16,6 +16,7 @@ export const HolidayIcon = () => <Icon><rect x="3" y="5" width="18" height="16" 
 export const ClockIcon = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>;
 export const TeamIcon = () => <Icon><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.7c2 .6 3.2 2.3 3.5 5.3" /></Icon>;
 export const ApprovalIcon = () => <Icon><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></Icon>;
+export const ReportIcon = () => <Icon><path d="M4 20h16" /><rect x="6" y="11" width="3" height="6" rx="0.5" /><rect x="10.5" y="6" width="3" height="11" rx="0.5" /><rect x="15" y="13" width="3" height="4" rx="0.5" /></Icon>;
 export const ShieldIcon = () => <Icon><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></Icon>;
 export const UserIcon = () => <Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6" /></Icon>;
 export const KeyIcon = () => <Icon><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 7l3 3" /></Icon>;

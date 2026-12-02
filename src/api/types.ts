@@ -307,10 +307,44 @@ export interface SuperadminResult {
 export interface SuperadminAuditEntry {
   id: number;
   actor_emp_id: string;
-  target_emp_id: string;
-  action: "leave_applied" | "attendance_set";
+  target_emp_id: string | null; // empty for a change to the whole company, such as a holiday
+  action:
+    | "leave_applied"
+    | "attendance_set"
+    | "government_id_viewed"
+    | "government_id_cleared"
+    | "holiday_added"
+    | "holiday_edited"
+    | "holiday_removed";
   details: Record<string, unknown>;
   created_at: string;
+}
+
+/** One line of the employee report: one person over the chosen period (GET /superadmin/employee-report). */
+export interface EmployeeReportRow {
+  emp_id: string;
+  full_name: string;
+  dept: string | null;
+  present_days: number;
+  half_days: number;
+  absent_days: number;
+  no_check_out_days: number;
+  wfh_days: number;
+  leave_days: Record<string, number>; // days taken, by leave type code
+  leave_days_total: number;
+  late_check_ins: number; // checked in after the late time
+  early_leaves: number; // checked out before the end of office hours
+  worked_minutes: number;
+}
+
+export interface EmployeeReport {
+  start_date: string;
+  end_date: string;
+  working_days: number;
+  late_after: string; // "10:15", the 24 hour clock
+  office_end: string; // "19:00"
+  leave_types: { code: string; name: string }[];
+  employees: EmployeeReportRow[];
 }
 
 /** One WhatsApp number that receives the twice-daily HR report (GET/POST /superadmin/whatsapp-numbers). */
@@ -531,4 +565,10 @@ export interface SuperadminGovernmentIdRow {
 export interface Holiday {
   holiday_date: string; // "2026-12-25"
   name: string;
+}
+
+/** What the backend answers after the super admin adds or edits a holiday: a sentence to show, and the holiday as it is now. */
+export interface HolidayChangeResult {
+  message: string;
+  holiday: Holiday;
 }

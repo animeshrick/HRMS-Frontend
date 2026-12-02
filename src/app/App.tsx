@@ -10,6 +10,7 @@ import { DocumentsPage } from "../routes/DocumentsPage";
 import { PayslipsPage } from "../routes/PayslipsPage";
 import { HolidayListPage } from "../routes/HolidayListPage";
 import { HomePage } from "../routes/HomePage";
+import { ReportsPage } from "../routes/ReportsPage";
 import { SuperadminPage } from "../routes/SuperadminPage";
 import { ApprovalsPage } from "../routes/ApprovalsPage";
 import { ChangePasswordPage } from "../routes/ChangePasswordPage";
@@ -74,6 +75,7 @@ function AppRoutes() {
           </Route>
           <Route element={<RequireSuperadmin />}>
             <Route path="/superadmin" element={<PageDowntimeGuard pageKey="superadmin"><SuperadminPage /></PageDowntimeGuard>} />
+            <Route path="/reports" element={<PageDowntimeGuard pageKey="superadmin"><ReportsPage /></PageDowntimeGuard>} />
           </Route>
         </Route>
       </Route>

@@ -25,6 +25,7 @@ import {
   MenuIcon,
   MoonIcon,
   PayslipIcon,
+  ReportIcon,
   ShieldIcon,
   SunIcon,
   TeamIcon,
@@ -79,6 +80,7 @@ function buildNavigation(session: Session): { title: string; items: NavItem[] }[
   }
   if (session.role === "superadmin") {
     manage.push({ to: "/superadmin", label: "Super admin", icon: <ShieldIcon /> });
+    manage.push({ to: "/reports", label: "Reports", icon: <ReportIcon /> });
   }
   return [
     { title: "Workspace", items: work },

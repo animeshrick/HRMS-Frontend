@@ -1,5 +1,7 @@
 import { apiRequest } from "./client";
 import type {
+  EmployeeReport,
+  HolidayChangeResult,
   LeaveBalance,
   SuperadminAttendanceRequest,
   SuperadminAuditEntry,
@@ -27,6 +29,21 @@ export const markAttendanceFor = (token: string, request: SuperadminAttendanceRe
 
 // Who the super admin acted on, what was done, and when. Newest first.
 export const getSuperadminAuditLog = (token: string) => apiRequest<SuperadminAuditEntry[]>("/superadmin/audit-log", { token });
+
+// Every employee's attendance, leave taken, late check-ins and early leaves for one period (dates as YYYY-MM-DD).
+export const getEmployeeReport = (token: string, startDate: string, endDate: string) =>
+  apiRequest<EmployeeReport>(`/superadmin/employee-report?start_date=${startDate}&end_date=${endDate}`, { token });
+
+// ---- company holidays. Everyone reads the list with getHolidays (api/holidays.ts); only the super admin changes it.
+export const addHoliday = (token: string, holidayDate: string, name: string) =>
+  apiRequest<HolidayChangeResult>("/superadmin/holidays", { method: "POST", body: { holiday_date: holidayDate, name }, token });
+
+// The date in the address is the holiday as it is now; the date in the body is where it should be after the change (the same date to only rename it).
+export const updateHoliday = (token: string, currentDate: string, newDate: string, name: string) =>
+  apiRequest<HolidayChangeResult>(`/superadmin/holidays/${currentDate}`, { method: "POST", body: { holiday_date: newDate, name }, token });
+
+export const removeHoliday = (token: string, holidayDate: string) =>
+  apiRequest<SuperadminResult>(`/superadmin/holidays/${holidayDate}`, { method: "DELETE", token });
 
 // ---- the twice-daily WhatsApp report (attendance, leave, WFH), sent through AiSensy at 11am and 5pm
 export const getWhatsappNumbers = (token: string) => apiRequest<WhatsAppReportNumber[]>("/superadmin/whatsapp-numbers", { token });

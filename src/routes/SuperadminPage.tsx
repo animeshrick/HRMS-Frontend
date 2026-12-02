@@ -16,8 +16,10 @@ import { DayMarks, statusText } from "../components/MonthTable";
 import { TimeField } from "../components/TimeField";
 import { useToast } from "../components/Toast";
 import { GovernmentIdAdminCard } from "../components/GovernmentIdAdminCard";
+import { HolidaysAdminCard } from "../components/HolidaysAdminCard";
 import { WhatsappNumbersCard } from "../components/WhatsappNumbersCard";
 import { BUTTON_PRIMARY, Card, CardTitle, INPUT, PageHeader } from "../components/ui";
+import { auditEntrySubject, auditEntryText } from "../lib/auditEntryText";
 import { describeError } from "../lib/errors";
 import { companyToday, formatClock, formatMinutes, formatShortTime } from "../lib/time";
 
@@ -342,9 +344,11 @@ export function SuperadminPage() {
 
       <GovernmentIdAdminCard />
 
+      <HolidaysAdminCard />
+
       <Card label="Audit log">
         <CardTitle>Recent super admin actions</CardTitle>
-        <p className="mb-3 text-sm text-ink-2">Every leave or attendance change made here for someone else, newest first.</p>
+        <p className="mb-3 text-sm text-ink-2">Every change made here for someone else, and every change to the company holidays, newest first.</p>
         {auditLogQuery.isLoading && <p className="text-sm text-ink-3">Loading...</p>}
         {auditLogQuery.isError && <ErrorMessage message={describeError(auditLogQuery.error)} />}
         {auditLogQuery.data && auditLogQuery.data.length === 0 && <p className="text-sm text-ink-3">Nothing yet.</p>}
@@ -352,12 +356,7 @@ export function SuperadminPage() {
           <ul className="space-y-1.5">
             {auditLogQuery.data.map((entry) => (
               <li key={entry.id} className="rounded-lg border border-line px-3 py-2 text-sm">
-                <span className="font-medium text-ink">{entry.target_emp_id}</span>{" "}
-                <span className="text-ink-2">
-                  {entry.action === "leave_applied"
-                    ? `leave applied (${String(entry.details.leave_type ?? "")}, ${String(entry.details.start_date ?? "")}${entry.details.end_date && entry.details.end_date !== entry.details.start_date ? ` to ${String(entry.details.end_date)}` : ""})`
-                    : `attendance set for ${String(entry.details.work_date ?? "")}`}
-                </span>
+                <span className="font-medium text-ink">{auditEntrySubject(entry)}</span> <span className="text-ink-2">{auditEntryText(entry)}</span>
                 <span className="ml-2 text-ink-3">{formatShortTime(entry.created_at)}</span>
               </li>
             ))}
