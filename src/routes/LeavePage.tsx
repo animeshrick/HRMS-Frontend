@@ -11,10 +11,6 @@ import { decisionSummary } from "../lib/decisions";
 import { canCancelLeave } from "../lib/leave";
 import { validateDocument } from "../lib/validation";
 
-// Work From Home has its own page (see WfhPage.tsx): it isn't really "leave", so it is left out
-// of this page's balances, the type dropdown, and the requests list below.
-const EXCLUDED_FROM_LEAVE_PAGE = "wfh";
-
 // A rough, calendar-day estimate of the length of the request being filled in, used only to show
 // the "a document will be needed" hint before the employee submits. The server (count_leave_days)
 // is authoritative and skips weekends/holidays; this estimate only ever needs a document earlier,
@@ -51,7 +47,7 @@ export function LeavePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const balances = (balancesQuery.data ?? []).filter((balance) => balance.type_code !== EXCLUDED_FROM_LEAVE_PAGE);
+  const balances = balancesQuery.data ?? [];
   const selectedType = balances.find((balance) => balance.type_code === leaveType);
   const estimatedDays = selectedType ? estimateDays(startDate, endDate, dayType) : 0;
   // Maternity always needs a document (it cannot be applied in the chat); Sick Leave needs one once
@@ -225,7 +221,7 @@ export function LeavePage() {
         {cancelMutation.isError && <ErrorMessage message={describeError(cancelMutation.error)} />}
         {leavesQuery.isPending && <SkeletonRows rows={3} />}
         {(() => {
-          const myLeaves = (leavesQuery.data ?? []).filter((leave) => leave.leave_type !== EXCLUDED_FROM_LEAVE_PAGE);
+          const myLeaves = leavesQuery.data ?? [];
           return (
             <>
               {leavesQuery.data && myLeaves.length === 0 && <p className="text-sm text-ink-3">No leave requests yet.</p>}

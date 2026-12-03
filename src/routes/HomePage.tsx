@@ -9,6 +9,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { AI_CHAT_OPEN_EVENT } from "../components/AiChatWidget";
 import { EnableNotificationsPrompt } from "../components/EnableNotificationsPrompt";
 import { TodayCard } from "../components/TodayCard";
+import { CorrectionRequestsCard, LeaveRequestsCard, WfhRequestsCard } from "../components/WaitingRequestsCards";
 import { Card, CardTitle, PageHeader } from "../components/ui";
 import { describeError } from "../lib/errors";
 import { companyToday } from "../lib/time";
@@ -64,7 +65,7 @@ export function HomePage() {
   }, []);
 
   const balancesQuery = useQuery({ queryKey: ["balances", employeeId], queryFn: () => getBalances(token), enabled: !isSuperadmin });
-  const approvalsQuery = useQuery({ queryKey: ["approvals", employeeId], queryFn: () => getApprovals(token), enabled: isApprover });
+  const approvalsQuery = useQuery({ queryKey: ["approvals", employeeId], queryFn: () => getApprovals(token), enabled: isApprover && !isSuperadmin });
   const celebrationsQuery = useQuery({ queryKey: ["celebrations", companyToday(now)], queryFn: () => getCelebrations(token) });
   const month = companyToday(now).slice(0, 7);
   const monthQuery = useQuery({ queryKey: ["attendance-month", employeeId, month], queryFn: () => getMyMonth(token, month), enabled: hasAttendance });
@@ -97,18 +98,30 @@ export function HomePage() {
 
       {failedQuery && <ErrorMessage message={`Some details could not be loaded. ${describeError(failedQuery.error)}`} />}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {balancesQuery.data && <Stat label="Leave left this year" value={`${remainingDays} days`} to="/leave" hint={yearlyBalances.length === 1 ? "1 leave type" : `${yearlyBalances.length} leave types`} />}
-        {hasAttendance && monthQuery.data && (
-          <Stat
-            label="Present this month"
-            value={`${monthQuery.data.summary.present + monthQuery.data.summary.half_day} days`}
-            to="/attendance"
-            hint={`${monthQuery.data.summary.late_days} late`}
-          />
-        )}
-        {isApprover && approvalsQuery.data && <Stat label="Waiting for you" value={approvalsQuery.data.length} to="/approvals" hint="leave requests" />}
-      </div>
+      {/* The super admin decides every leave, work from home request and attendance correction, so those lists come first. They replace the small "Waiting for you" box. */}
+      {isSuperadmin && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <LeaveRequestsCard />
+          <WfhRequestsCard />
+          <CorrectionRequestsCard />
+        </div>
+      )}
+
+      {/* The super admin has no leave or attendance of its own and sees the request lists above, so there is nothing for this row. */}
+      {!isSuperadmin && (
+        <div className="grid gap-4 md:grid-cols-3">
+          {balancesQuery.data && <Stat label="Leave left this year" value={`${remainingDays} days`} to="/leave" hint={yearlyBalances.length === 1 ? "1 leave type" : `${yearlyBalances.length} leave types`} />}
+          {hasAttendance && monthQuery.data && (
+            <Stat
+              label="Present this month"
+              value={`${monthQuery.data.summary.present + monthQuery.data.summary.half_day} days`}
+              to="/attendance"
+              hint={`${monthQuery.data.summary.late_days} late`}
+            />
+          )}
+          {isApprover && approvalsQuery.data && <Stat label="Waiting for you" value={approvalsQuery.data.length} to="/approvals" hint="leave requests" />}
+        </div>
+      )}
 
       <EnableNotificationsPrompt />
 

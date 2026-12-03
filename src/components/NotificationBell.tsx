@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { getMyCorrections } from "../api/attendance";
 import { getMyLeaves } from "../api/leave";
+import { getMyWfh } from "../api/wfh";
 import { getMyRequests, getRequestsInbox } from "../api/documents";
 import { useAuth } from "../app/AuthContext";
 import { showBrowserNotification } from "../lib/browserNotifications";
@@ -28,6 +29,7 @@ export function NotificationBell() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [seenIds, setSeenIds] = useState<number[]>([]);
+  const [seenWfhIds, setSeenWfhIds] = useState<number[]>([]);
   const [seenCorrectionIds, setSeenCorrectionIds] = useState<number[]>([]);
   const [seenDocumentRequestIds, setSeenDocumentRequestIds] = useState<number[]>([]);
   const [seenDocumentDecisionIds, setSeenDocumentDecisionIds] = useState<number[]>([]);
@@ -38,6 +40,7 @@ export function NotificationBell() {
   useEffect(() => {
     if (employeeId !== undefined) {
       setSeenIds(readSeenIds(employeeId));
+      setSeenWfhIds(readSeenIds(employeeId, "wfh"));
       setSeenCorrectionIds(readSeenIds(employeeId, "correction"));
       setSeenDocumentRequestIds(readSeenIds(employeeId, "document-request"));
       setSeenDocumentDecisionIds(readSeenIds(employeeId, "document-decision"));
@@ -48,6 +51,15 @@ export function NotificationBell() {
     queryKey: ["my-leaves", employeeId],
     queryFn: () => getMyLeaves(session!.accessToken),
     enabled: Boolean(session) && !session!.mustChangePassword && !session!.mustSubmitGovernmentId,
+    refetchInterval: REFRESH_MILLISECONDS,
+    refetchOnWindowFocus: true,
+  });
+
+  // Work from home is not leave: its decisions come from their own list.
+  const wfhQuery = useQuery({
+    queryKey: ["my-wfh", employeeId],
+    queryFn: () => getMyWfh(session!.accessToken),
+    enabled: Boolean(session) && !session!.mustChangePassword && !session!.mustSubmitGovernmentId && session!.role !== "superadmin",
     refetchInterval: REFRESH_MILLISECONDS,
     refetchOnWindowFocus: true,
   });
@@ -83,6 +95,11 @@ export function NotificationBell() {
     return rows.filter(isDecided);
   }, [leavesQuery.data]);
   const unseen = useMemo(() => decided.filter((leave) => !seenIds.includes(leave.id)), [decided, seenIds]);
+  const decidedWfh = useMemo(() => {
+    const rows = Array.isArray(wfhQuery.data) ? wfhQuery.data : [];
+    return rows.filter(isDecided);
+  }, [wfhQuery.data]);
+  const unseenWfh = useMemo(() => decidedWfh.filter((request) => !seenWfhIds.includes(request.id)), [decidedWfh, seenWfhIds]);
   // HR's own corrections are approved at once by "Auto": they are not news, so they never light the dot.
   const decidedCorrections = useMemo(() => {
     const rows = Array.isArray(correctionsQuery.data) ? correctionsQuery.data : [];
@@ -108,7 +125,7 @@ export function NotificationBell() {
     () => decidedDocumentRequests.filter((request) => !seenDocumentDecisionIds.includes(request.id)),
     [decidedDocumentRequests, seenDocumentDecisionIds],
   );
-  const unseenCount = unseen.length + unseenCorrections.length + unseenDocumentRequests.length + unseenDocumentDecisions.length;
+  const unseenCount = unseen.length + unseenWfh.length + unseenCorrections.length + unseenDocumentRequests.length + unseenDocumentDecisions.length;
 
   // Browser notifications: one pop-up for each item that shows up after the first load of the page.
   // (HR's own "Auto" corrections are not news, the same as for the red dot.)
@@ -126,6 +143,18 @@ export function NotificationBell() {
         body: leave.description ? `${leave.description}\n${decisionSummary(leave)}` : decisionSummary(leave),
         tag: `leave-${leave.id}`,
         onClick: () => navigate("/leave"),
+      }),
+  );
+  useAnnounceNew(
+    decidedWfh,
+    wfhQuery.isSuccess,
+    (request) => `wfh-${request.id}`,
+    (request) =>
+      showBrowserNotification({
+        title: `Your work from home request was ${request.status}`,
+        body: request.description ? `${request.description}\n${decisionSummary(request)}` : decisionSummary(request),
+        tag: `wfh-${request.id}`,
+        onClick: () => navigate("/wfh"),
       }),
   );
   useAnnounceNew(
@@ -199,6 +228,9 @@ export function NotificationBell() {
         const allIds = decided.map((leave) => leave.id);
         setSeenIds(allIds);
         writeSeenIds(employeeId, allIds); // opening the panel is what marks them read
+        const allWfhIds = decidedWfh.map((request) => request.id);
+        setSeenWfhIds(allWfhIds);
+        writeSeenIds(employeeId, allWfhIds, "wfh");
         const allCorrectionIds = decidedCorrections.map((correction) => correction.id);
         setSeenCorrectionIds(allCorrectionIds);
         writeSeenIds(employeeId, allCorrectionIds, "correction");
@@ -239,10 +271,10 @@ export function NotificationBell() {
       {isOpen && (
         <div className="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-2 shadow-pop">
           <BrowserNotificationControl />
-          {(leavesQuery.isError || correctionsQuery.isError || documentsInboxQuery.isError || myDocumentRequestsQuery.isError) && (
+          {(leavesQuery.isError || wfhQuery.isError || correctionsQuery.isError || documentsInboxQuery.isError || myDocumentRequestsQuery.isError) && (
             <p role="alert" className="px-2 py-2 text-sm text-bad">
               Could not load your notifications.{" "}
-              {describeError(leavesQuery.error ?? correctionsQuery.error ?? documentsInboxQuery.error ?? myDocumentRequestsQuery.error)}
+              {describeError(leavesQuery.error ?? wfhQuery.error ?? correctionsQuery.error ?? documentsInboxQuery.error ?? myDocumentRequestsQuery.error)}
             </p>
           )}
           {pendingDocumentRequests.length > 0 && (
@@ -304,6 +336,7 @@ export function NotificationBell() {
           )}
           {decided.length > 0 && <p className="px-2 py-1 text-xs font-medium text-ink-3">Leave decisions</p>}
           {decided.length === 0 &&
+            decidedWfh.length === 0 &&
             decidedCorrections.length === 0 &&
             pendingDocumentRequests.length === 0 &&
             decidedDocumentRequests.length === 0 && <p className="px-2 py-3 text-sm text-ink-3">Nothing decided yet.</p>}
@@ -333,6 +366,36 @@ export function NotificationBell() {
                 </li>
               ))}
             </ul>
+          )}
+          {decidedWfh.length > 0 && (
+            <>
+              <p className="px-2 py-1 text-xs font-medium text-ink-3">Work from home decisions</p>
+              <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+                {decidedWfh.slice(0, 10).map((request) => (
+                  <li key={`wfh-${request.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        navigate("/wfh");
+                      }}
+                      className="flex w-full items-start gap-2 px-2 py-2 text-left hover:bg-canvas"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${request.status === "approved" ? "bg-ok" : "bg-bad"}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm text-ink">{request.description}</span>
+                        <span className={`block text-xs ${request.status === "approved" ? "text-ok" : "text-bad"}`}>
+                          {decisionSummary(request)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           {decidedCorrections.length > 0 && (
             <>

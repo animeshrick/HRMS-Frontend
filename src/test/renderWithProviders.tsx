@@ -40,6 +40,8 @@ export function mockRoutes(routes: Record<string, RouteReply | ((request: { body
   routes = {
     "GET /chat/history": { body: [] },
     "GET /leave/mine": { body: [] },
+    "GET /wfh/mine": { body: [] }, // read by the layout, the bell and the Home page on every screen
+    "GET /wfh/approvals": { body: [] }, // read in the background for the super admin only
     "GET /attendance/corrections/mine": { body: [] },
     "GET /system/downtime": { body: { down_pages: [] } },
     "GET /holidays": { body: [] }, // the attendance calendars read the company holidays

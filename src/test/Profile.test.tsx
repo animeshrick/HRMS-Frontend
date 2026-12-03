@@ -24,6 +24,45 @@ describe("my profile (/me)", () => {
     expect(screen.getAllByText("Not recorded").length).toBeGreaterThanOrEqual(3);
   });
 
+  // The text next to the "Department" label.
+  const departmentValue = () => screen.getByText("Department").nextElementSibling;
+
+  it("shows the department, even when a job summary is saved too", async () => {
+    mockRoutes({ "GET /me/profile": { body: { ...PROFILE, dept: "IT", job_summary: "Sales Executive" } } });
+    renderWithProviders(<App />, "/me");
+    await screen.findByRole("heading", { name: "Test User" });
+    expect(departmentValue()).toHaveTextContent("IT");
+    expect(screen.queryByText("Sales Executive")).not.toBeInTheDocument();
+  });
+
+  it("shows the job summary as the department when there is no department", async () => {
+    mockRoutes({ "GET /me/profile": { body: { ...PROFILE, dept: null, job_summary: "Sales Executive" } } });
+    renderWithProviders(<App />, "/me");
+    await screen.findByRole("heading", { name: "Test User" });
+    expect(departmentValue()).toHaveTextContent("Sales Executive");
+  });
+
+  it("treats a blank department as missing", async () => {
+    mockRoutes({ "GET /me/profile": { body: { ...PROFILE, dept: "  ", job_summary: "Sales Executive" } } });
+    renderWithProviders(<App />, "/me");
+    await screen.findByRole("heading", { name: "Test User" });
+    expect(departmentValue()).toHaveTextContent("Sales Executive");
+  });
+
+  it("says Not recorded for the department only when the job summary is missing too", async () => {
+    mockRoutes({ "GET /me/profile": { body: { ...PROFILE, dept: null, job_summary: null } } });
+    renderWithProviders(<App />, "/me");
+    await screen.findByRole("heading", { name: "Test User" });
+    expect(departmentValue()).toHaveTextContent("Not recorded");
+  });
+
+  it("still says Not recorded for the department when an older backend sends no job summary", async () => {
+    mockRoutes({ "GET /me/profile": { body: { ...PROFILE, dept: null } } });
+    renderWithProviders(<App />, "/me");
+    await screen.findByRole("heading", { name: "Test User" });
+    expect(departmentValue()).toHaveTextContent("Not recorded");
+  });
+
   it("tells people to ask the super admin to change a detail", async () => {
     mockRoutes({ "GET /me/profile": { body: PROFILE } });
     renderWithProviders(<App />, "/me");

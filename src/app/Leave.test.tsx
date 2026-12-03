@@ -10,7 +10,6 @@ const BALANCES = [
   { type_code: "casual", type_name: "Casual Leave", limit_type: "per_year", days_allowed: 8, used_days: 4, pending_days: 1, remaining_days: 3, max_days_per_request: 7, can_apply_by_chat: true, require_document_above_days: null },
   { type_code: "sick", type_name: "Sick Leave", limit_type: "per_year", days_allowed: 12, used_days: 0, pending_days: 0, remaining_days: 12, max_days_per_request: 7, can_apply_by_chat: true, require_document_above_days: 1 },
   { type_code: "maternity", type_name: "Maternity Leave", limit_type: "per_request", days_allowed: 90, used_days: 0, pending_days: 0, remaining_days: null, max_days_per_request: null, can_apply_by_chat: false, require_document_above_days: null },
-  { type_code: "wfh", type_name: "Work From Home", limit_type: "unlimited", days_allowed: 12, used_days: 0, pending_days: 0, remaining_days: null, max_days_per_request: 5, can_apply_by_chat: true, require_document_above_days: null },
 ];
 
 const CONFIRM_REPLY = {
@@ -79,22 +78,6 @@ describe("leave page", () => {
     expect(await screen.findByText("3 left")).toBeInTheDocument();
     expect(screen.getByText(/Used 4, waiting 1/)).toBeInTheDocument();
     expect(screen.getByText(/Up to 90 days per request/)).toBeInTheDocument();
-  });
-
-  it("leaves Work From Home out of the balances, the type dropdown, and the requests list - it has its own page", async () => {
-    storeSession();
-    mockRoutes({
-      "GET /leave/balances": { body: BALANCES },
-      "GET /leave/mine": { body: [
-        { id: 20, leave_type: "wfh", start_date: "2026-11-20", end_date: "2026-11-20", day_type: "full", days: 1, status: "pending", reason: null, document_path: null, description: "Work From Home on Fri, 20 Nov 2026 (full day)" },
-      ] },
-    });
-    renderWithProviders(<App />, "/leave");
-    await screen.findByText("3 left");
-    expect(screen.queryByText("Work From Home")).not.toBeInTheDocument();
-    const options = Array.from(screen.getByLabelText("Leave type") as HTMLSelectElement).map((option) => option.textContent);
-    expect(options).not.toContain("Work From Home");
-    expect(screen.queryByText(/#20 Work From Home/)).not.toBeInTheDocument();
   });
 
   it("requires a document for sick leave over 1 day, but not for 1 day or less", async () => {
@@ -204,49 +187,70 @@ describe("leave page", () => {
 });
 
 describe("wfh page", () => {
-  const ROUTES = { "GET /leave/balances": { body: BALANCES }, "GET /leave/mine": { body: [] } };
+  const WFH_ONE = { id: 20, start_date: "2026-11-20", end_date: "2026-11-20", day_type: "full", days: 1, status: "pending", reason: null, description: "Work From Home on Fri, 20 Nov 2026 (full day)", decided_by_name: null, decision_note: null };
 
-  it("shows only the WFH balance, with no leave-type dropdown or document field", async () => {
+  it("explains that it is not leave, with no leave-type dropdown, balance or document field", async () => {
     storeSession();
-    mockRoutes(ROUTES);
+    const fetchMock = mockRoutes({ "GET /wfh/mine": { body: [] } });
     renderWithProviders(<App />, "/wfh");
-    expect(await screen.findByText("Work From Home")).toBeInTheDocument();
-    expect(screen.getByText(/No yearly limit/)).toBeInTheDocument();
-    expect(screen.getByText(/approved by the super admin only/)).toBeInTheDocument();
+    expect(await screen.findByText(/approved by the super admin only/)).toBeInTheDocument();
+    expect(screen.getByText(/uses no leave balance/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Leave type")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/document/i)).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, "GET /leave/balances")).toHaveLength(0); // WFH has no balance to read
   });
 
-  it("applies for a WFH day", async () => {
+  it("applies for a WFH day through /wfh/apply, with no leave type in the request", async () => {
     storeSession();
     const fetchMock = mockRoutes({
-      ...ROUTES,
-      "POST /leave/apply": { body: { leave_id: 21, approver: "the super admin", message: "Your request was sent to the super admin for approval." } },
+      "GET /wfh/mine": { body: [] },
+      "POST /wfh/apply": { body: { wfh_id: 21, status: "pending", approver: "the super admin", message: "Your request was sent to the super admin for approval." } },
     });
     renderWithProviders(<App />, "/wfh");
-    await screen.findByText(/No yearly limit/);
+    await screen.findByText(/approved by the super admin only/);
     await userEvent.type(screen.getByLabelText("Start date"), "2026-11-10");
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByRole("status")).toHaveTextContent("sent to the super admin");
-    const sent = JSON.parse(callsTo(fetchMock, "POST /leave/apply")[0]![1].body as string);
-    expect(sent).toMatchObject({ leave_type: "wfh", start_date: "2026-11-10", end_date: "2026-11-10", day_type: "full" });
+    const sent = JSON.parse(callsTo(fetchMock, "POST /wfh/apply")[0]![1].body as string);
+    expect(sent).toMatchObject({ start_date: "2026-11-10", end_date: "2026-11-10", day_type: "full" });
+    expect(sent).not.toHaveProperty("leave_type");
+    expect(callsTo(fetchMock, "POST /leave/apply")).toHaveLength(0);
   });
 
-  it("lists only WFH requests, and lets me cancel one", async () => {
+  it("shows the server message when the request breaks a WFH rule", async () => {
+    storeSession();
+    mockRoutes({
+      "GET /wfh/mine": { body: [] },
+      "POST /wfh/apply": { status: 400, body: { detail: "A work from home request can be for 5 days at most.", code: "wfh_rule" } },
+    });
+    renderWithProviders(<App />, "/wfh");
+    await screen.findByText(/approved by the super admin only/);
+    await userEvent.type(screen.getByLabelText("Start date"), "2026-11-10");
+    await userEvent.type(screen.getByLabelText("End date (optional)"), "2026-11-20");
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("5 days at most");
+  });
+
+  it("lists my WFH requests from /wfh/mine and lets me cancel a pending one", async () => {
     storeSession();
     const fetchMock = mockRoutes({
-      "GET /leave/balances": { body: BALANCES },
-      "GET /leave/mine": { body: [
-        { id: 20, leave_type: "wfh", start_date: "2026-11-20", end_date: "2026-11-20", day_type: "full", days: 1, status: "pending", reason: null, document_path: null, description: "Work From Home on Fri, 20 Nov 2026 (full day)" },
-        { id: 21, leave_type: "casual", start_date: "2026-11-21", end_date: "2026-11-21", day_type: "full", days: 1, status: "pending", reason: null, document_path: null, description: "Casual Leave on Sat, 21 Nov 2026 (full day)" },
-      ] },
-      "POST /leave/20/cancel": { body: { message: "The request was cancelled." } },
+      "GET /wfh/mine": { body: [WFH_ONE] },
+      "POST /wfh/20/cancel": { body: { message: "The request was cancelled." } },
     });
     renderWithProviders(<App />, "/wfh");
     const row = (await screen.findByText(/#20 Work From Home on Fri, 20 Nov 2026/)).closest("li")!;
-    expect(screen.queryByText(/#21 Casual Leave/)).not.toBeInTheDocument();
     await userEvent.click(within(row).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(callsTo(fetchMock, "POST /leave/20/cancel")).toHaveLength(1));
+    await waitFor(() => expect(callsTo(fetchMock, "POST /wfh/20/cancel")).toHaveLength(1));
+    expect(callsTo(fetchMock, "POST /leave/20/cancel")).toHaveLength(0);
+  });
+
+  it("offers no Cancel button on a request that was already decided", async () => {
+    storeSession();
+    mockRoutes({ "GET /wfh/mine": { body: [{ ...WFH_ONE, status: "rejected", decided_by_name: "Rahul Verma", decision_note: "Client visit that day" }] } });
+    renderWithProviders(<App />, "/wfh");
+    const row = (await screen.findByText(/#20 Work From Home on Fri, 20 Nov 2026/)).closest("li")!;
+    expect(within(row).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    expect(within(row).getByText(/Client visit that day/)).toBeInTheDocument();
   });
 });
 
@@ -323,6 +327,80 @@ describe("approvals page", () => {
     await screen.findByText("Ananya Das (EMP003)");
     await userEvent.click(screen.getByRole("button", { name: "View document" }));
     await waitFor(() => expect(openMock).toHaveBeenCalledWith("https://signed.example/doc?token=1", "_blank", "noopener"));
+  });
+});
+
+describe("work from home requests on the approvals page", () => {
+  const WFH_APPROVAL = { id: 5, emp_id: "EMP003", full_name: "Ananya Das", description: "Work From Home on Tue, 10 Nov 2026 (full day)", reason: "Plumber visit", requested_at: "2026-11-07T10:00:00Z" };
+
+  it("lists them for the super admin under the leave requests, and approves one through /wfh/5/decision", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin", employeeId: "EMP001" });
+    let waiting = [WFH_APPROVAL];
+    const fetchMock = mockRoutes({
+      "GET /leave/approvals": { body: [] },
+      "GET /wfh/approvals": () => ({ body: waiting }),
+      "POST /wfh/5/decision": () => { waiting = []; return { body: { wfh_id: 5, status: "approved" } }; },
+    });
+    renderWithProviders(<App />, "/approvals");
+    const section = within(await screen.findByRole("region", { name: "Work from home requests" }));
+    expect(section.getByText("Ananya Das (EMP003)")).toBeInTheDocument();
+    expect(section.getByText(/Work From Home on Tue, 10 Nov 2026/)).toBeInTheDocument();
+    expect(section.getByText("Reason: Plumber visit")).toBeInTheDocument();
+    await userEvent.click(section.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("Nothing is waiting for you.")).toBeInTheDocument();
+    expect(JSON.parse(callsTo(fetchMock, "POST /wfh/5/decision")[0]![1].body as string)).toMatchObject({ decision: "approved" });
+    expect(callsTo(fetchMock, "POST /leave/5/decision")).toHaveLength(0);
+  });
+
+  it("will not reject without a written reason, and sends the reason with the rejection", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin", employeeId: "EMP001" });
+    let waiting = [WFH_APPROVAL];
+    const fetchMock = mockRoutes({
+      "GET /leave/approvals": { body: [] },
+      "GET /wfh/approvals": () => ({ body: waiting }),
+      "POST /wfh/5/decision": () => { waiting = []; return { body: { wfh_id: 5, status: "rejected" } }; },
+    });
+    renderWithProviders(<App />, "/approvals");
+    await screen.findByText("Ananya Das (EMP003)");
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const confirm = screen.getByRole("button", { name: "Confirm rejection" });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Why are you rejecting this work from home request/), "   ");
+    expect(confirm).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Why are you rejecting this work from home request/), "Client visit that day");
+    await userEvent.click(confirm);
+    expect(await screen.findByText("Nothing is waiting for you.")).toBeInTheDocument();
+    expect(JSON.parse(callsTo(fetchMock, "POST /wfh/5/decision")[0]![1].body as string)).toMatchObject({ decision: "rejected", note: "Client visit that day" });
+  });
+
+  it("shows the server message when someone else decided first", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin", employeeId: "EMP001" });
+    mockRoutes({
+      "GET /leave/approvals": { body: [] },
+      "GET /wfh/approvals": { body: [WFH_APPROVAL] },
+      "POST /wfh/5/decision": { status: 409, body: { detail: "This work from home request is already approved.", code: "wfh_rule" } },
+    });
+    renderWithProviders(<App />, "/approvals");
+    await screen.findByText("Ananya Das (EMP003)");
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already approved");
+  });
+
+  it("shows no work from home section at all when none is waiting", async () => {
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin", employeeId: "EMP001" });
+    mockRoutes({ "GET /leave/approvals": { body: [] }, "GET /wfh/approvals": { body: [] } });
+    renderWithProviders(<App />, "/approvals");
+    expect(await screen.findByText("Nothing is waiting for you.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Work from home requests" })).not.toBeInTheDocument();
+  });
+
+  it("never asks for the list when the person is not the super admin, since only the super admin decides", async () => {
+    storeSession({ role: "hr", attendanceAccess: "hr", employeeId: "EMP002" });
+    const fetchMock = mockRoutes({ "GET /leave/approvals": { body: [] } });
+    renderWithProviders(<App />, "/approvals");
+    expect(await screen.findByText("Nothing is waiting for you.")).toBeInTheDocument();
+    expect(callsTo(fetchMock, "GET /wfh/approvals")).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "Work from home requests" })).not.toBeInTheDocument();
   });
 });
 

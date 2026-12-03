@@ -63,6 +63,9 @@ async function comeBackToTheTab() {
 const LEAVE_ONE: Record<string, unknown> = { id: 1, leave_type: "casual", start_date: "2026-11-02", end_date: "2026-11-02", day_type: "full", days: 1, status: "approved", reason: null, document_path: null, description: "Casual leave on Mon, 02 Nov 2026 (full day)", decided_by_name: "Rahul Verma", decision_note: null };
 const LEAVE_TWO: Record<string, unknown> = { ...LEAVE_ONE, id: 2, status: "rejected", description: "Casual leave on Fri, 20 Nov 2026 (full day)", decision_note: "Busy week" };
 
+const WFH_ONE: Record<string, unknown> = { id: 1, start_date: "2026-11-02", end_date: "2026-11-02", day_type: "full", days: 1, status: "approved", reason: null, description: "Work From Home on Mon, 02 Nov 2026 (full day)", decided_by_name: "Rahul Verma", decision_note: null };
+const WFH_TWO: Record<string, unknown> = { ...WFH_ONE, id: 2, status: "rejected", description: "Work From Home on Fri, 20 Nov 2026 (full day)", decision_note: "Client visit" };
+
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
@@ -140,6 +143,28 @@ describe("browser notifications for new decisions", () => {
     expect(popup.title).toBe("Your leave request was rejected");
     expect(popup.options?.body).toContain("Rejected by Rahul Verma: Busy week");
     expect(popup.options?.tag).toBe("leave-2");
+
+    await comeBackToTheTab(); // nothing new this time
+    expect(FakeNotification.shown).toHaveLength(1);
+  });
+
+  it("announces a work from home decision that arrives later, not the ones already there", async () => {
+    useFakeNotification("granted");
+    storeSession();
+    let requests = [WFH_ONE];
+    const fetchMock = mockRoutes({ "GET /wfh/mine": () => ({ body: requests }) });
+    renderWithProviders(<App />, "/change-password");
+    await screen.findByRole("button", { name: "1 new decision" });
+    await firstLoadDone(fetchMock, "GET /wfh/mine");
+    expect(FakeNotification.shown).toEqual([]);
+
+    requests = [WFH_TWO, WFH_ONE];
+    await comeBackToTheTab();
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    const popup = popupAt(0);
+    expect(popup.title).toBe("Your work from home request was rejected");
+    expect(popup.options?.body).toContain("Rejected by Rahul Verma: Client visit");
+    expect(popup.options?.tag).toBe("wfh-2");
 
     await comeBackToTheTab(); // nothing new this time
     expect(FakeNotification.shown).toHaveLength(1);
@@ -423,6 +448,26 @@ describe("browser notifications for requests that wait for the super admin", () 
     expect(FakeNotification.shown).toHaveLength(1);
   });
 
+  it("tells the super admin when someone raises a work from home request, but not about the ones already waiting", async () => {
+    useFakeNotification("granted");
+    storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
+    const waiting = { id: 11, emp_id: "EMP003", full_name: "Ann Employee", description: "Work From Home on Fri, 20 Nov 2026 (full day)", reason: "Plumber visit", requested_at: "2026-11-18T05:00:00Z" };
+    let approvals: unknown[] = [{ ...waiting, id: 10, description: "Old request" }];
+    const fetchMock = mockRoutes({ "GET /wfh/approvals": () => ({ body: approvals }) });
+    renderWithProviders(<App />, "/change-password");
+    await firstLoadDone(fetchMock, "GET /wfh/approvals");
+    expect(FakeNotification.shown).toEqual([]);
+
+    approvals = [waiting, ...approvals];
+    await comeBackToTheTab();
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    expect(popupAt(0).title).toBe("New work from home request from Ann Employee");
+    expect(popupAt(0).options?.body).toBe("Work From Home on Fri, 20 Nov 2026 (full day)\nPlumber visit");
+
+    await comeBackToTheTab(); // same list again: no second pop-up
+    expect(FakeNotification.shown).toHaveLength(1);
+  });
+
   it("tells the super admin when someone asks for a document (the super admin has no bell)", async () => {
     useFakeNotification("granted");
     storeSession({ role: "superadmin", attendanceAccess: "superadmin" });
@@ -487,6 +532,7 @@ describe("browser notifications for requests that wait for the super admin", () 
       const { unmount } = renderWithProviders(<App />, "/change-password");
       await firstLoadDone(fetchMock, "GET /leave/mine");
       expect(callsTo(fetchMock, "GET /leave/approvals"), role).toHaveLength(0);
+      expect(callsTo(fetchMock, "GET /wfh/approvals"), role).toHaveLength(0);
       expect(callsTo(fetchMock, "GET /attendance/corrections/inbox"), role).toHaveLength(0);
       expect(callsTo(fetchMock, "GET /attendance/team"), role).toHaveLength(0); // the team list is read in the background for the super admin only
       unmount();

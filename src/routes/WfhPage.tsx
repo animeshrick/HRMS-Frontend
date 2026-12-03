@@ -1,19 +1,17 @@
 // Work From Home: its own page, separate from Leave (see LeavePage.tsx), because WFH is not time
-// away from work - the employee is still working, just not from the office. Reuses the same leave
-// API and backend rows (leave_type "wfh"), filtered down to just this type.
+// away from work - the employee is still working, just not from the office. It has its own requests
+// and endpoints (/wfh/..., see api/wfh.ts) and no balance: an approved day counts as a working day.
 import { useState, type FormEvent } from "react";
 import { useToast } from "../components/Toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { applyLeave, cancelLeave, getBalances, getMyLeaves } from "../api/leave";
+import { applyWfh, cancelWfh, getMyWfh } from "../api/wfh";
 import { useAuth } from "../app/AuthContext";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FormField } from "../components/FormField";
-import { Loading, SkeletonRows } from "../components/Loading";
+import { SkeletonRows } from "../components/Loading";
 import { describeError } from "../lib/errors";
 import { decisionSummary } from "../lib/decisions";
 import { canCancelLeave } from "../lib/leave";
-
-const WFH_TYPE = "wfh";
 
 export function WfhPage() {
   const { session } = useAuth();
@@ -22,8 +20,7 @@ export function WfhPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
 
-  const balancesQuery = useQuery({ queryKey: ["balances", employeeId], queryFn: () => getBalances(token) });
-  const leavesQuery = useQuery({ queryKey: ["my-leaves", employeeId], queryFn: () => getMyLeaves(token) });
+  const requestsQuery = useQuery({ queryKey: ["my-wfh", employeeId], queryFn: () => getMyWfh(token) });
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -32,18 +29,15 @@ export function WfhPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const balance = (balancesQuery.data ?? []).find((item) => item.type_code === WFH_TYPE);
-  const myRequests = (leavesQuery.data ?? []).filter((leave) => leave.leave_type === WFH_TYPE);
+  const myRequests = requestsQuery.data ?? [];
 
   function refreshWfhData() {
-    void queryClient.invalidateQueries({ queryKey: ["balances", employeeId] });
-    void queryClient.invalidateQueries({ queryKey: ["my-leaves", employeeId] });
+    void queryClient.invalidateQueries({ queryKey: ["my-wfh", employeeId] });
   }
 
   const applyMutation = useMutation({
     mutationFn: () =>
-      applyLeave(token, {
-        leave_type: WFH_TYPE,
+      applyWfh(token, {
         start_date: startDate,
         end_date: dayType === "half" ? startDate : endDate || startDate,
         day_type: dayType,
@@ -59,7 +53,7 @@ export function WfhPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (leaveId: number) => cancelLeave(token, leaveId),
+    mutationFn: (wfhId: number) => cancelWfh(token, wfhId),
     onSuccess: () => {
       toast.success("Request cancelled");
       refreshWfhData();
@@ -85,15 +79,11 @@ export function WfhPage() {
     <div className="page">
       <h1 className="page-title">Work from home</h1>
 
-      <section aria-label="WFH balance" className="card">
-        {balancesQuery.isError && <ErrorMessage message={describeError(balancesQuery.error)} />}
-        {balancesQuery.isPending && <Loading fill="inline" label="Loading your WFH balance" delayMilliseconds={300} />}
-        {balance && (
-          <>
-            <p className="text-sm font-medium text-ink-2">{balance.type_name}</p>
-            <p className="mt-1 text-sm text-ink-2">No yearly limit. Every request is approved by the super admin only.</p>
-          </>
-        )}
+      <section aria-label="About work from home" className="card">
+        <p className="text-sm font-medium text-ink-2">Work From Home</p>
+        <p className="mt-1 text-sm text-ink-2">
+          It is not leave: the day counts as a working day and uses no leave balance. Every request is approved by the super admin only.
+        </p>
       </section>
 
       <form onSubmit={handleSubmit} noValidate className="card space-y-3">
@@ -131,29 +121,29 @@ export function WfhPage() {
 
       <section aria-label="My WFH requests" className="card">
         <h2 className="section-title mb-2">My requests</h2>
-        {leavesQuery.isError && <ErrorMessage message={describeError(leavesQuery.error)} />}
+        {requestsQuery.isError && <ErrorMessage message={describeError(requestsQuery.error)} />}
         {cancelMutation.isError && <ErrorMessage message={describeError(cancelMutation.error)} />}
-        {leavesQuery.isPending && <SkeletonRows rows={3} />}
-        {leavesQuery.data && myRequests.length === 0 && <p className="text-sm text-ink-3">No WFH requests yet.</p>}
+        {requestsQuery.isPending && <SkeletonRows rows={3} />}
+        {requestsQuery.data && myRequests.length === 0 && <p className="text-sm text-ink-3">No WFH requests yet.</p>}
         <ul className="divide-y divide-line">
-          {myRequests.map((leave) => (
-            <li key={leave.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+          {myRequests.map((request) => (
+            <li key={request.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="min-w-0">
                 <span className="block">
-                  #{leave.id} {leave.description}
+                  #{request.id} {request.description}
                 </span>
-                {decisionSummary(leave) && <span className="block text-xs text-ink-3">{decisionSummary(leave)}</span>}
+                {decisionSummary(request) && <span className="block text-xs text-ink-3">{decisionSummary(request)}</span>}
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs capitalize">{leave.status}</span>
-                {canCancelLeave(leave) && (
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs capitalize">{request.status}</span>
+                {canCancelLeave(request) && (
                   <button
                     type="button"
                     disabled={cancelMutation.isPending}
-                    onClick={() => cancelMutation.mutate(leave.id)}
+                    onClick={() => cancelMutation.mutate(request.id)}
                     className="text-xs text-bad underline disabled:opacity-60"
                   >
-                    {cancelMutation.isPending && cancelMutation.variables === leave.id ? "Cancelling..." : "Cancel"}
+                    {cancelMutation.isPending && cancelMutation.variables === request.id ? "Cancelling..." : "Cancel"}
                   </button>
                 )}
               </span>

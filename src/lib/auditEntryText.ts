@@ -17,6 +17,11 @@ export function auditEntryText(entry: SuperadminAuditEntry): string {
       const range = endDate && endDate !== textOf(details.start_date) ? ` to ${endDate}` : "";
       return `leave applied (${textOf(details.leave_type)}, ${textOf(details.start_date)}${range})`;
     }
+    case "wfh_applied": {
+      const endDate = textOf(details.end_date);
+      const range = endDate && endDate !== textOf(details.start_date) ? ` to ${endDate}` : "";
+      return `work from home applied (${textOf(details.start_date)}${range})`;
+    }
     case "attendance_set":
       return `attendance set for ${textOf(details.work_date)}`;
     case "government_id_viewed":

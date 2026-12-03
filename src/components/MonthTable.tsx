@@ -1,4 +1,5 @@
-// A month of attendance: the summary line and one row per day. Used by the Attendance page and the team page.
+// A month of attendance: the summary line and one cell per day, every day of the month (days after today are "upcoming"
+// unless they are a weekend, a company holiday, or approved leave or WFH). Used by the Attendance page, the team page and the Reports page.
 import { useMemo, useState } from "react";
 import type { AttendanceDay, AttendanceMonth } from "../api/types";
 import { formatClock, formatDayLabel, formatMinutes } from "../lib/time";
@@ -15,6 +16,7 @@ const STATUS_TEXT: Record<string, string> = {
   weekend: "Weekend",
   checked_in: "Checked in",
   not_checked_in: "Not checked in yet",
+  upcoming: "Upcoming",
 };
 
 // Background of a day in the calendar.
@@ -29,6 +31,7 @@ const CELL_COLOUR: Record<string, string> = {
   weekend: "bg-surface-2 text-ink-3",
   checked_in: "bg-ok-soft text-ok",
   not_checked_in: "bg-surface text-ink-2 border border-line",
+  upcoming: "bg-surface text-ink-3 border border-dashed border-line",       // a working day that has not come yet: never shown as absent
 };
 
 const WEEK_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -42,6 +45,7 @@ const STATUS_COLOUR: Record<string, string> = {
   wfh: "text-wfh",
   checked_in: "text-ok",
   holiday: "text-holiday",
+  upcoming: "text-ink-3",
 };
 
 // A day where something real happened keeps its own colour even on a company holiday (someone came in, or was on leave).
@@ -72,6 +76,7 @@ function DayDetails({ day, holidayName }: { day: AttendanceDay; holidayName?: st
         {day.date} {day.weekday}: <span className={STATUS_COLOUR[day.status] ?? "text-ink-2"}>{statusText(day.status)}</span>
         <DayMarks day={day} />
       </p>
+      {day.status === "upcoming" && <p className="text-ink-2">This day has not come yet.</p>}
       {holidayName && !day.note?.includes(holidayName) && <p className="text-holiday">Company holiday: {holidayName}</p>}
       {day.note && <p className="text-ink-2">{day.note}</p>}
       {(day.check_in_at || day.check_out_at) && (
@@ -148,7 +153,7 @@ export function MonthTable({ month }: { month: AttendanceMonth }) {
         })}
       </div>
       <p className="text-xs text-ink-3">
-        Green present, yellow half day, red absent or no check-out, purple leave, teal WFH, blue company holiday. L is late, E is early leave, H is a company holiday.
+        Green present, yellow half day, red absent or no check-out, purple leave, teal WFH, blue company holiday, dashed outline upcoming day. L is late, E is early leave, H is a company holiday.
       </p>
       {holidaysThisMonth.length > 0 && (
         <p className="text-sm text-ink-2" data-testid="month-holidays">

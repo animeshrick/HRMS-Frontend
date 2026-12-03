@@ -5,6 +5,8 @@ import { decideLeave, getApprovals, getDocumentUrl } from "../api/leave";
 import { useAuth } from "../app/AuthContext";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SkeletonRows } from "../components/Loading";
+import { WfhApprovalsSection } from "../components/WfhApprovalsSection";
+import { getWfhApprovals } from "../api/wfh";
 import { describeError } from "../lib/errors";
 
 export function ApprovalsPage() {
@@ -18,6 +20,8 @@ export function ApprovalsPage() {
   const [rejectReason, setRejectReason] = useState("");
 
   const approvalsQuery = useQuery({ queryKey: ["approvals", employeeId], queryFn: () => getApprovals(token) });
+  // Work from home is listed below the leave requests (see WfhApprovalsSection). Only the super admin decides it.
+  const wfhQuery = useQuery({ queryKey: ["wfh-approvals", employeeId], queryFn: () => getWfhApprovals(token), enabled: session!.role === "superadmin" });
 
   const decisionMutation = useMutation({
     mutationFn: (input: { leaveId: number; decision: "approved" | "rejected"; note?: string }) =>
@@ -62,7 +66,7 @@ export function ApprovalsPage() {
           <SkeletonRows rows={3} />
         </div>
       )}
-      {approvalsQuery.data?.length === 0 && <p className="card text-sm text-ink-3">Nothing is waiting for you.</p>}
+      {approvalsQuery.data?.length === 0 && (wfhQuery.data?.length ?? 0) === 0 && <p className="card text-sm text-ink-3">Nothing is waiting for you.</p>}
       <ul className="space-y-3">
         {approvalsQuery.data?.map((approval) => (
           <li key={approval.id} className="card">
@@ -134,6 +138,7 @@ export function ApprovalsPage() {
           </li>
         ))}
       </ul>
+      <WfhApprovalsSection />
     </div>
   );
 }

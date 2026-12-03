@@ -8,14 +8,17 @@ import type { AttendanceCorrection, LeaveRequestRow, MyDocumentRequest } from ".
 
 const STORAGE_KEY = "seen-leave-decisions";
 
+/** What a leave and a work from home request have in common once the super admin has looked at it. */
+type DecidableRequest = { status: string; decided_by_name: string | null; decision_note: string | null };
+
 export type DecidedLeave = LeaveRequestRow & { status: "approved" | "rejected" };
 
-export function isDecided(leave: LeaveRequestRow): leave is DecidedLeave {
+export function isDecided<Row extends DecidableRequest>(leave: Row): leave is Row & { status: "approved" | "rejected" } {
   return leave.status === "approved" || leave.status === "rejected";
 }
 
-/** "Approved by Rahul Verma" or "Rejected by Rahul Verma: reason". Empty while the leave is still open. */
-export function decisionSummary(leave: LeaveRequestRow): string {
+/** "Approved by Rahul Verma" or "Rejected by Rahul Verma: reason". Empty while the request is still open. */
+export function decisionSummary(leave: DecidableRequest): string {
   if (!isDecided(leave)) {
     return "";
   }
@@ -26,10 +29,11 @@ export function decisionSummary(leave: LeaveRequestRow): string {
 }
 
 /** Each kind of notification has its own ids, so each keeps its own "seen" list. */
-export type NotificationKind = "leave" | "correction" | "document-request" | "document-decision";
+export type NotificationKind = "leave" | "wfh" | "correction" | "document-request" | "document-decision";
 
 const STORAGE_KEY_BY_KIND: Record<NotificationKind, string> = {
   leave: STORAGE_KEY,
+  wfh: "seen-wfh-decisions",
   correction: "seen-correction-decisions",
   "document-request": "seen-document-requests",
   "document-decision": "seen-document-decisions",

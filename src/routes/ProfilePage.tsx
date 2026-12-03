@@ -71,9 +71,11 @@ export function ProfilePage() {
   }
 
   const profile = profileQuery.data;
+  // The department, else the job title. "Not recorded" only when both are empty (a blank counts as empty).
+  const departmentText = [profile.dept, profile.job_summary].map((text) => text?.trim()).find((text) => text) ?? "Not recorded";
   const details: [string, string][] = [
     ["Employee ID", profile.emp_id],
-    ["Department", profile.dept ?? "Not recorded"],
+    ["Department", departmentText],
     ["Role", ROLE_NAMES[profile.role] ?? profile.role],
     ["Reports to", profile.manager_name ?? "No manager set"],
     ["Email", profile.email ?? "Not recorded"],

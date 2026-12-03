@@ -64,6 +64,8 @@ export interface MyProfile {
   full_name: string;
   role: Role;
   dept: string | null;
+  /** The job title (for example "Sales Executive"). Shown as the department when dept is empty. Missing from an older backend. */
+  job_summary?: string | null;
   email: string | null;
   phone: string | null;
   gender: string | null;
@@ -127,7 +129,7 @@ export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
 export interface LeaveBalance {
   type_code: string;
   type_name: string;
-  limit_type: "per_year" | "per_request" | "unlimited";
+  limit_type: "per_year" | "per_request";
   days_allowed: number;
   used_days: number;
   pending_days: number;
@@ -159,6 +161,37 @@ export interface LeaveApplyRequest {
   day_type: "full" | "half";
   reason?: string;
   document_path?: string;
+}
+
+// ---- work from home: not leave, so its own request rows (GET /wfh/mine) and no balance
+export interface WfhRequestRow {
+  id: number;
+  start_date: string;
+  end_date: string;
+  day_type: "full" | "half";
+  days: number;
+  status: LeaveStatus;
+  reason: string | null;
+  description: string;
+  decided_by_name: string | null; // who approved or rejected it, once decided
+  decision_note: string | null;   // the super admin's comment (the reason, for a rejection)
+}
+
+export interface WfhApplyRequest {
+  start_date: string;
+  end_date?: string;
+  day_type: "full" | "half";
+  reason?: string;
+}
+
+/** A work from home request waiting for the super admin (GET /wfh/approvals). */
+export interface WfhApproval {
+  id: number;
+  emp_id: string;
+  full_name: string;
+  description: string;
+  reason: string | null;
+  requested_at: string;
 }
 
 export interface Approval {
@@ -315,7 +348,8 @@ export interface SuperadminAuditEntry {
     | "government_id_cleared"
     | "holiday_added"
     | "holiday_edited"
-    | "holiday_removed";
+    | "holiday_removed"
+    | "wfh_applied";
   details: Record<string, unknown>;
   created_at: string;
 }
